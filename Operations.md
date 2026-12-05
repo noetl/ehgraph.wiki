@@ -1,5 +1,10 @@
 # Operations
 
+> This wiki page last synced from the repo before [PR #28](https://github.com/noetl/ehgraph/pull/28) merged. For the current backup target (`gs://noetl-ehgraph/...`, `auth = "adc"`, optional secret `ehgraph-gcs`) see [Backups](Backups). Lifecycle playbooks: [Lifecycle Playbooks](Lifecycle-Playbooks). Kind cluster: [Deployments](Deployments). The repo file `docs/wiki/Operations.md` on `main` (`a1f97f1`) matches the merged text.
+>
+> Last updated 2026-12-05.
+
+
 ## Health and metrics
 
 `GET /healthz` returns `instance_id`, `domain`, `role`, and `state` (`serving` once the process holds the lock). The lifecycle `status` playbook curls this URL.

@@ -29,3 +29,16 @@ Each instance is a single primary in this release. It has its own change log, sn
 - [Tool contract](Tool-Contract) — the MVP tool surface
 
 Source and spec: the `noetl/ehgraph` repository, `specs/001-ehgraph-mvp/`.
+
+## Lifecycle, images, and the kind deploy (2026-12-05)
+
+Facts from the playbook port, image publish, and the standalone instance on kind `noetl`. Grep these pages; do not assume the wiki Operations page is current (it was last synced before PR #28).
+
+- [Lifecycle Playbooks](Lifecycle-Playbooks) — `POST /api/execute`, version floor, fail-closed rules, credentials, merge SHAs for #25–#28
+- [Lifecycle end to end on kind](Lifecycle-E2E-Kind) — throwaway-cluster runbook and the 2026-12-05 verified results
+- [Images and Registry](Images-and-Registry) — `ghcr.io/noetl/ehgraph` and `ehgraph-ops-worker` tags, digests, build policy, digest pin
+- [Deployments](Deployments) — kind `noetl` on MS-A2, what was applied, how to remove it
+- [Backups](Backups) — PR #28 `gs://` default, `adc` auth, what the owner must create
+- [Open Items](Open-Items) — tools #130/#131 (fixed in 6.1.1), worker #415, ops pool, pins, PAT rotation
+
+Last updated 2026-12-05.
