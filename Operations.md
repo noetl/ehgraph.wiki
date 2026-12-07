@@ -1,13 +1,10 @@
 # Operations
 
-> This wiki page last synced from the repo before [PR #28](https://github.com/noetl/ehgraph/pull/28) merged. For the current backup target (`gs://noetl-ehgraph/...`, `auth = "adc"`, optional secret `ehgraph-gcs`) see [Backups](Backups). Lifecycle playbooks: [Lifecycle Playbooks](Lifecycle-Playbooks). Kind cluster: [Deployments](Deployments). The repo file `docs/wiki/Operations.md` on `main` (`a1f97f1`) matches the merged text.
->
-> Last updated 2026-12-05.
-
+Last updated 2026-12-06.
 
 ## Health and metrics
 
-`GET /healthz` returns `instance_id`, `domain`, `role`, and `state` (`serving` once the process holds the lock). The lifecycle `status` playbook curls this URL.
+`GET /healthz` returns `instance_id`, `domain`, `role`, and `state` (`serving` once the process holds the lock). The lifecycle `status` playbook reads this URL with the NoETL `http` tool.
 
 `GET /metrics` is Prometheus text. Every series has `instance_id` and `domain`.
 
@@ -43,6 +40,92 @@ This is for standalone domains only. `noetl-cluster` is embedded in noetl-server
 The rendered copy for `network` is under `deploy/instances/`. CI checks that it matches the template. The container image is built from the repository `Dockerfile` (`ehgraph serve --config /etc/ehgraph/config.toml`).
 
 The Service DNS used by a standalone domain's catalog resource is `ehgraph-<domain>.ehgraph.svc.cluster.local:8080`.
+
+## Lifecycle playbooks
+
+Each instance is a `kind: Mcp` catalog resource (`playbooks/automation/agents/ehgraph/resources/`). Its `spec.lifecycle` names one shared playbook per verb. The playbooks are written for the Rust runtime: noetl/server >= 3.166.0 and noetl/worker >= 6.19.2 (noetl-tools shell tool with one `command:` string). The dialect is unchanged on current `main` (server 4.1.2, worker 7.0.0).
+
+Nothing dispatches by verb. The Python server's `POST /api/mcp/{path}/lifecycle/{verb}` (noetl 2.26) is gone from the Rust server, so you run the playbook yourself with `POST /api/execute` and pass the resource as `workload.mcp_resource`. Register the resources and playbooks once (`POST /api/catalog/register`), then:
+
+```bash
+NOETL=http://localhost:8082
+R=playbooks/automation/agents/ehgraph/resources
+L=automation/agents/ehgraph/lifecycle
+run() {  # run <playbook path> <domain> [pool]
+  jq -n --arg p "$1" --argjson r "$(yq -o=json "$R/ehgraph-$2.yaml")" --arg pool "${3:-}" \
+    '{path: $p, workload: {mcp_resource: $r}} + (if $pool == "" then {} else {execution_pool: $pool} end)' |
+  curl -sS -X POST "$NOETL/api/execute" -H 'content-type: application/json' -d @-
+}
+# status, discover, backup, contract: http / mcp steps, any worker.
+run $L/status   network
+run $L/discover noetl-cluster
+# deploy, undeploy, redeploy, restart: kubectl, on the ehgraph-ops pool.
+run $L/deploy network ehgraph-ops      # the pool is spec.deployment.ops_pool of the resource
+```
+
+| Verb | Playbook | Tool | Standalone | Embedded |
+|---|---|---|---|---|
+| `status` | `lifecycle/status` | `http` GET `spec.discovery.initialize_url` | yes | yes |
+| `discover` | `lifecycle/discover` | `http` GET `spec.discovery.tools_list_url` | yes | yes |
+| `deploy` | `lifecycle/deploy` | `shell` + kubectl: render the image's template, dry run, apply, wait for the rollout | yes | refused (exit 2) |
+| `undeploy` | `lifecycle/undeploy` | `shell` + kubectl | yes | refused (exit 2) |
+| `redeploy` | `lifecycle/redeploy` | `shell` + kubectl | yes | refused (exit 2) |
+| `restart` | `lifecycle/restart` | `shell` + kubectl | yes | refused (exit 2) |
+| backup | `ops/backup` | `http` POST `<base>/v1/admin/backup`, bearer credential `ehgraph_admin` | yes | yes |
+| restore | `ops/restore` | `shell` + kubectl: scale to 0, one-shot restore Job on the data volume, scale to 1, wait. Needs `workload.confirm: restore-<domain>`. See [Backup and restore](#backup-and-restore) | yes | refused (exit 2) |
+| contract | `contract/graph_tools` | `kind: mcp` (`NOETL_TOOL_KIND_MCP=true`), bearer credential `ehgraph_contract` | yes | yes |
+
+### deploy
+
+`deploy` renders the template baked into the `ehgraph-ops` worker image (`/opt/ehgraph/statefulset.yaml`, a copy of `deploy/template/statefulset.yaml`) for the resource's domain with the same `sed` that `scripts/render-deploy.sh` uses, so what it applies is what CI checks against `deploy/instances/ehgraph-<domain>/statefulset.yaml`. The caller does not pass a manifest: a caller-supplied one could carry extra YAML documents or duplicate keys that a text check cannot see. It then checks that a ConfigMap named after the instance exists (see `deploy/config.example.toml`), runs `kubectl apply --dry-run=server -n ehgraph -f -` so an immutable-field change fails before anything is applied, runs the real `kubectl apply`, and waits with `kubectl rollout status --timeout=300s`. It does not create the namespace or the ConfigMap and does not change the manifests. `replicas` stays 1.
+
+### What the guards accept
+
+`deploy`, `undeploy`, `redeploy`, `restart` and `restore` refuse, in their `start` step and again inside the kubectl step, anything that is not exactly a standalone ehgraph instance. The caller sends the whole resource, so nothing in it is trusted for what kubectl touches:
+
+- the domain (`spec.deployment.domain`, else the last path segment) is a lowercase DNS label and is not in `EMBEDDED_DOMAINS` (`noetl-cluster`);
+- `spec.deployment.mode` is exactly `standalone` (any other spelling of `embedded`, an empty value, or an unknown one is refused);
+- the resource path is `mcp/ehgraph/<domain>`, `metadata.name` is `ehgraph-<domain>`, and the namespace is `ehgraph`;
+- no resource at all is refused.
+
+A refusal exits 2 before any kubectl call. `crates/ehgraph/tests/deploy_manifests.rs` runs every shell block under `sh` with a fake kubectl, including forged names, namespaces, domains and modes, and checks that every playbook keeps the server dialect (`start` step, unique steps, known `next` targets, no `cmds:`).
+
+### Failure reporting
+
+The worker turns a failing step into a failed execution only when it runs with `NOETL_EXECUTION_FAIL_ON_STEP_ERROR=true` (default off). The `ehgraph-ops` pool must set it, and so must any pool that runs `status`, `discover`, `backup` or `contract` if you want an HTTP or MCP error to show as FAILED. With the flag off a refused `deploy` still cannot reach kubectl, but the execution ends COMPLETED. Read the step output, not just the status. The `kind: mcp` steps of the contract playbook also set `on_provider_error: fail`, because an MCP `isError` result is otherwise a success.
+
+### Who may call these
+
+The server merges the request over the playbook's defaults and gives a request's `execution_pool` priority over `NOETL_POOL_ROUTES`. So any caller allowed to run these playbook paths can pass any resource, credential name or pool. The guards above limit what kubectl can touch; they do not authenticate the caller. Limit who may execute `automation/agents/ehgraph/**` in the gateway, give the pool a narrow RBAC Role, and do not hand `ehgraph_admin` to callers who should not back up.
+
+### The `ehgraph-ops` worker pool
+
+The stock noetl-worker image is Alpine with busybox `sh` and no kubectl, and the server chooses a pool per execution, not per step. So the four kubectl playbooks run on a pool named `ehgraph-ops`: every user step of those executions runs there. The server's own orchestration still runs on the `system` pool.
+
+- The caller sets `execution_pool` on `POST /api/execute` (the `run` helper above takes it as its third argument; the resource names it in `spec.deployment.ops_pool`). Alternatively the server routes these paths itself with `NOETL_POOL_ROUTES`, one `prefix=pool` pair per kubectl playbook.
+- The pool's workers run an image built from `deploy/ops-worker/Containerfile`: the stock worker (`ghcr.io/noetl/worker:6.19.2`), a checksum-pinned `kubectl` (v1.33.13) and the StatefulSet template. Build it from the repository root on the AMD box or the Mac Studio, not in GitHub Actions or Cloud Build, and publish it by digest.
+- The pool itself is defined in noetl/ops, not here. It needs a Deployment with `WORKER_POOL_NAME=ehgraph-ops`, `NOETL_FEED_FILTER_SUBJECT=noetl.commands.ehgraph-ops.>`, `NOETL_EXECUTION_FAIL_ON_STEP_ERROR=true` and the usual server and command-bus settings, and a ServiceAccount whose Role in the `ehgraph` namespace allows what the playbooks do and nothing else: `get`/`list`/`watch` on StatefulSets, Services, Pods; `get` on ConfigMaps; `create`/`patch`/`update` on StatefulSets and Services (apply, rollout restart); `delete` on StatefulSets, Services and Pods. For `restore` also: `get` on `statefulsets/scale` and `update`/`patch` on `statefulsets/scale` (kubectl scale), `get`/`create` on PersistentVolumeClaims (never `delete`), `get`/`list`/`watch`/`create`/`delete` on `batch` Jobs, and `get` on `pods/log`. No ClusterRole, no Secrets, no Deployment access.
+
+### Credentials
+
+Two NoETL bearer credentials are expected by name. Register them in the NoETL credential store; the playbooks never see the token value.
+
+| Name | Used by | What it is |
+|---|---|---|
+| `ehgraph_admin` | `ops/backup` (`workload.admin_credential`) | An ehgraph token with an operator grant (`namespace = "*"`) on the target instance |
+| `ehgraph_contract` | `contract/graph_tools` (`workload.credential`) | An ehgraph token with a read/write grant on `workload.namespace` (default `lab`) |
+
+Override the name per run with the workload field if you keep several. Register each as a `bearer` credential, for example `POST /api/credentials` with `{"name": "ehgraph_admin", "type": "bearer", "data": {"token": "<token>"}}`. The playbooks reference it as a keychain alias, `auth: '{{ workload.admin_credential }}'`: worker 6.19.2 resolves only that string form. The struct form `auth: {type: bearer, credential: ...}` reads secrets already in the execution context and fails with "Credential '...' not found in context".
+
+### Template rules found on kind
+
+Checked with server 3.166.0 and worker 6.19.2 (see the runbook):
+
+- The caller passes the resource file as JSON, so its path is `metadata.path`. There is no top-level `path`.
+- A shell `env:` value that renders to nothing, a missing field or an empty string, becomes null, and the worker rejects the whole step ("invalid type: null, expected a string") before the script runs. Every `env:` value ends in a non-empty `default(...)`. A missing field arrives as `-`, and the guard treats `-` as missing.
+- A bare `'{{ execution_id }}'` renders as a number. Prefix it when the target wants a string.
+
+[Lifecycle end to end on kind](Lifecycle-E2E-Kind) is the runbook for validating all of this on a local cluster.
 
 ## Change-log compaction
 
@@ -105,12 +188,14 @@ Writes plan against the live graph by reference. Earlier builds cloned the whole
 
 ## Backup and restore
 
-`backup_prefix` picks the target:
+`backup_prefix` picks the target. The standalone template (`deploy/template/config.toml`, rendered into `deploy/instances/ehgraph-<domain>/config.toml`) defaults to a GCS prefix. The bucket name `noetl-ehgraph` is the conventional default; **the owner creates the bucket** (or changes the prefix). This repository does not create buckets, service accounts, or secrets.
 
 | `backup_prefix` | Target |
 |---|---|
-| `/var/backups/ehgraph/ehgraph-network` | a directory (a mounted volume) |
-| `gs://noetl-ehgraph/ehgraph-network` | a Google Cloud Storage prefix |
+| `gs://noetl-ehgraph/ehgraph/ehgraph-network` | a Google Cloud Storage prefix (the standalone default) |
+| `/var/lib/ehgraph/backups` | a directory on the data volume (local fallback; the container user can write it) |
+
+`/var/backups/ehgraph/...` is not mounted in the pod and is not writable by the container user; it is no longer the default.
 
 Both targets follow the same rules:
 
@@ -123,12 +208,19 @@ A GCS target is configured in `[backup]`:
 ```toml
 [backup]
 endpoint = "https://storage.googleapis.com"   # override only for an emulator
-auth = "metadata"                             # or "env:VAR", or "none"
+auth = "adc"                                  # or "metadata", "env:VAR", "file:PATH", "none"
 timeout_s = 60
 ```
 
-- **`auth = "metadata"`** (the default) uses the GKE metadata server, which is Workload Identity. The pod's Kubernetes service account needs `roles/storage.objectCreator` and `roles/storage.objectViewer` on the bucket. `storage.objects.delete` is not needed: ehgraph never deletes from a backup prefix.
-- **Embedded:** inside noetl-server the graph uses the same pod identity that noetl-server's own `gcp_auth` uses, so there is no second credential. A host can also pass its own token source through `ehgraph::OpenOptions::backup_token`.
+- **`auth = "adc"`** (the default) is the mode that works on both kind and GKE. If the file at `GOOGLE_APPLICATION_CREDENTIALS` (or, if that env is unset, `/var/run/secrets/ehgraph-gcs/key.json`) exists, ehgraph mints a token from that Google service-account key. Otherwise it uses the GKE metadata server (Workload Identity).
+- **The Kubernetes secret is referenced, not created.** The StatefulSet and the restore Job mount an *optional* secret named `ehgraph-gcs` in namespace `ehgraph`, key `key.json`, at that path, and set `GOOGLE_APPLICATION_CREDENTIALS`. If the secret is absent the volume is empty and `adc` falls through to Workload Identity. This repository does not create the secret or the key.
+- **`auth = "metadata"`** uses only the GKE metadata server (Workload Identity). The pod's Kubernetes service account needs `roles/storage.objectCreator` and `roles/storage.objectViewer` on the bucket. `storage.objects.delete` is not needed: ehgraph never deletes from a backup prefix.
+- **`auth = "file:PATH"`** uses only the key file, with no metadata fallback. A service-account private key is a long-lived credential; prefer Workload Identity on GKE and keep the key for kind or other clusters that have no metadata server.
+- **`auth = "env:VAR"`** reads a bearer token from an environment variable on every request. Access tokens expire in about an hour, so this is a poor fit for a long-running server. The restore Job does not copy an arbitrary `env:VAR` into its pod; use `adc` or `metadata` for restore.
+- **Owner-provisioned IAM, one of:**
+  1. **GKE Workload Identity** (preferred in GKE): bind the pod's Kubernetes service account (the StatefulSet uses `default` unless you set one) to a Google service account that has `roles/storage.objectCreator` and `roles/storage.objectViewer` on the bucket, and do not create `ehgraph-gcs`.
+  2. **Service-account key** (kind, or GKE without Workload Identity): create a Google service account with those two roles, put its JSON key in a secret `kubectl -n ehgraph create secret generic ehgraph-gcs --from-file=key.json=...` (do not commit the key), and leave `auth = "adc"`.
+- **Embedded:** inside noetl-server the graph uses the same pod identity that noetl-server's own `gcp_auth` uses when no key file is present, so there is no second credential. A host can also pass its own token source through `ehgraph::OpenOptions::backup_token`.
 - **Retries:** transient errors (timeouts, 408, 429, 5xx) are retried 4 times with backoff. A 401 or 403 is reported as `UNAUTHORIZED` and names the missing permissions.
 
 **RPO and RTO.**
@@ -157,7 +249,19 @@ Restore is offline, from either target. It reads and format-checks `checkpoint.j
 ehgraph restore --config /etc/ehgraph/config.toml
 ```
 
-Then start the server. The playbook `automation/agents/ehgraph/ops/restore` scales the StatefulSet to 0 and back to 1 around that command. A restored instance comes up at the backed-up version. Later writes continue from there. Restoring one instance does not touch another instance's directory or prefix.
+Then start the server. A restored instance comes up at the backed-up version.
+
+### Restore playbook
+
+`automation/agents/ehgraph/ops/restore` restores a standalone instance onto an **empty** volume. It never deletes data. Embedded domains and `noetl-cluster` are refused like any other mutating verb; an embedded graph restores with its host.
+
+1. The operator decides the old volume is lost: `kubectl scale statefulset ehgraph-<domain> -n ehgraph --replicas=0`, then `kubectl delete pvc data-ehgraph-<domain>-0 -n ehgraph`. This is a manual step on purpose: it destroys the instance's local data, which is then recoverable only from the backup prefix. The playbook has no `delete pvc` permission.
+2. Run the playbook with `workload.confirm: restore-<domain>` next to `mcp_resource` (without it the step refuses with exit 2 before any kubectl call).
+3. It reads the StatefulSet's image, service account and claim size, scales the StatefulSet to 0 and waits for the pod to go, creates the empty claim `data-ehgraph-<domain>-0` if it is missing, and runs the Job from `deploy/template/restore-job.yaml` (carried in the `ehgraph-ops` worker image). The Job uses the pod's image, service account (so a Workload Identity backup target is reachable), config, the same optional `ehgraph-gcs` secret, and volume, and runs `ehgraph restore --config /etc/ehgraph/config.toml`. The prefix and `[backup]` auth come from the instance ConfigMap, not from the playbook.
+4. On success it prints the Job log, deletes the Job, scales to 1 and waits for the rollout. Later writes continue from the restored version.
+5. On failure it prints the Job log, deletes the Job (its pod would otherwise keep the claim mounted, and `kubectl delete pvc` would wait forever on `pvc-protection`), and exits 1, leaving the StatefulSet at 0. If the volume still held data, the Job failed with "not empty" and the data is untouched; go back to step 1 or scale to 1. If the Job is still running after 15 minutes the playbook gives up waiting and leaves it running.
+
+`ehgraph restore` treats a directory holding only the `lost+found` that a freshly formatted ext4 volume carries as empty; anything else, including a file named `lost+found`, is content and is refused. The Job reaches the same backup target as the StatefulSet: `auth = "adc"` (optional `ehgraph-gcs` secret or Workload Identity), `"metadata"`, `"file:PATH"` (if the path is in the image/volume), or `"none"`. An `env:VAR` token is still not copied into the Job. The restore RTO has not been measured.
 
 ## What the lag means
 
