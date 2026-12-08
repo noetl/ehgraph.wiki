@@ -1,6 +1,6 @@
 # Backups
 
-Last updated 2026-12-05.
+Last updated 2026-12-07.
 
 Standalone backups default to a durable Google Cloud Storage prefix after [noetl/ehgraph#28](https://github.com/noetl/ehgraph/pull/28).
 
@@ -38,4 +38,4 @@ The `ehgraph-ops` pool in noetl/ops is a separate pending item and is not part o
 
 ## Wiki vs repo Operations page
 
-This wiki's [Operations](Operations) page was last synced from the repo before #28. The merged text lives in `docs/wiki/Operations.md` on `main` at `a1f97f1`.
+This wiki's [Operations](Operations) page is now in sync with `docs/wiki/Operations.md` on `main` at merge commit `dd577303afa5a0e381cbf8e4177c9247b0c74d49` ([PR #29](https://github.com/noetl/ehgraph/pull/29)), which refreshed the server/worker version figures.
