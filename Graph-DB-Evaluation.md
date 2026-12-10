@@ -27,13 +27,13 @@ Candidates (from the customer's reference ranking; its scoring method is not sta
 
 | Database | Plan | Status |
 |---|---|---|
-| ehgraph | Benchmark | amd64 size S running |
-| Neo4j Community | Benchmark | amd64 size S running |
-| Memgraph | Benchmark | amd64 size S running |
-| FalkorDB | Benchmark | amd64 size S running |
-| NebulaGraph | Benchmark | amd64 size S running |
-| JanusGraph | Benchmark | amd64 size S running |
-| ArcadeDB | Benchmark | amd64 size S running |
+| ehgraph | Benchmark | harness v1: amd64 S+M, arm64 S done (all correctness checks passed); rerun with v2 pending |
+| Neo4j Community | Benchmark | harness v1: amd64 S+M, arm64 S done (all correctness checks passed); rerun with v2 pending |
+| Memgraph | Benchmark | harness v1: amd64 S+M, arm64 S done (all correctness checks passed); rerun with v2 pending |
+| FalkorDB | Benchmark | harness v1: amd64 S+M, arm64 S done (all correctness checks passed); rerun with v2 pending |
+| NebulaGraph | Benchmark | harness v1: amd64 S+M, arm64 S done (all correctness checks passed); rerun with v2 pending |
+| JanusGraph | Benchmark | harness v1: amd64 S+M, arm64 S done (all correctness checks passed); rerun with v2 pending |
+| ArcadeDB | Benchmark | harness v1: amd64 S+M, arm64 S done (all correctness checks passed); rerun with v2 pending |
 | TigerGraph | Desk research only (license §3.8 prohibits running comparative benchmarks) | Not run; cite audited LDBC SNB BI |
 | GraphDB Free | Desk research only (license Art. 15.3 bars publishing evaluation results) | Not run/published |
 | Stardog | Desk research only (evaluation license needs sign-up; anti-competitive-evaluation clause) | Not run |
@@ -59,7 +59,17 @@ Checked every candidate's license for benchmark / "DeWitt" clauses before runnin
 
 ## Results so far
 
-Harness written (`bench/graph-db-eval/`, PR pending). Smoke tests on amd64 pass correctness checks for ehgraph, Neo4j, Memgraph, FalkorDB, NebulaGraph, JanusGraph; ArcadeDB shortest-path fix being re-checked. Full size-S amd64 run in progress.
+### Progress checkpoint (2026-12-09 21:45 PT)
+
+- Harness v1 (Claude Code) written in a worktree on branch `bench/graph-db-eval` (not yet committed/PR'd).
+- Harness v1 runs, all correctness checks passed: amd64 (MS-A2) sizes S (10k nodes / ~100k edges) and M (100k / ~1M), arm64 (DGX Spark) size S. ehgraph-bolt only at S. Raw JSON on the hosts in `~/scratch/gdbe/results/`.
+- Claude review of v1: 1 P1 (failed/timed-out ops hidden from verdict and percentiles) and 10 P2 (timeouts, ehgraph payload size, JanusGraph k-hop count, PageRank comparability, shortest-path checks, run overlap lock, Nebula swap, Neo4j port, custom sizes, docs). Fix pass in progress; **v1 numbers are preliminary and will be replaced by the v2 rerun** (S and M on both hosts).
+- Desk-research draft of the report (226 cited references) exists; measured sections are placeholders until v2 results land.
+- Next: v2 rerun on both hosts -> charts -> PR with harness + raw results -> merge report -> wiki report page + PDF/DOCX.
+
+Preliminary v1 amd64 S, p50 ms (1-hop ops/s at 32 clients): ehgraph HTTP point 0.22, 1-hop 0.26, 3-hop 19.5, write 1.48, 34.6k ops/s; Neo4j 0.48/0.41/0.62/0.98, 38.3k; Memgraph 0.11/0.16/0.76/0.12, 35.4k; FalkorDB 0.06/0.08/0.55/0.10, 77.7k; ArcadeDB 0.34/0.49/1.76/0.66, 29.3k; NebulaGraph 0.23/0.33/3.31/0.29, 16.6k; JanusGraph 0.44/0.49/7.28/1.34, 25.1k. Durability defaults differ (ehgraph and Neo4j fsync per commit; Memgraph, FalkorDB, NebulaGraph do not by default).
+
+ehgraph findings: Bolt adds ~41 ms per request (no TCP_NODELAY, `crates/ehgraph/src/bolt.rs`); a single Cypher write ~240 ms at S vs ~1.5 ms via `graph.upsert`. Not fixed here (crate code out of scope); to be filed as issues.
 
 ## Open questions
 
@@ -74,4 +84,4 @@ Harness written (`bench/graph-db-eval/`, PR pending). Smoke tests on amd64 pass 
 - 2026-12-09: Managed services (Cosmos DB, Neptune) are desk research only; no cloud deploys.
 - 2026-12-09: Benchmarks run on MS-A2 (amd64) and the DGX Spark (arm64); the Mac Studio is not used for runs (disk nearly full).
 
-Last updated 2026-12-09.
+Last updated 2026-12-09 21:45 PT.
