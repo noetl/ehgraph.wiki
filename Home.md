@@ -41,4 +41,9 @@ Facts from the playbook port, image publish, and the standalone instance on kind
 - [Backups](Backups) — PR #28 `gs://` default, `adc` auth, what the owner must create
 - [Open Items](Open-Items) — tools #130/#131 (fixed in 6.1.1), worker #415, ops pool, pins, PAT rotation
 
-Last updated 2026-12-05.
+## Graph database evaluation (2026-12-09)
+
+- [Graph DB Evaluation](Graph-DB-Evaluation) — tracker for the customer evaluation ([#32](https://github.com/noetl/ehgraph/issues/32))
+- [Graph DB Evaluation Report](Graph-DB-Evaluation-Report) — the report (in progress)
+
+Last updated 2026-12-09.

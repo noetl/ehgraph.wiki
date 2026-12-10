@@ -16,6 +16,8 @@
 - [Deployments](Deployments)
 - [Backups](Backups)
 - [Open Items](Open-Items)
+- [Graph DB Evaluation](Graph-DB-Evaluation)
+- [Graph DB Evaluation Report](Graph-DB-Evaluation-Report)
 - [Developer Guide](Developer-Guide)
 - [Roadmap](Roadmap)
 
