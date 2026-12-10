@@ -59,13 +59,13 @@ Checked every candidate's license for benchmark / "DeWitt" clauses before runnin
 
 ## Results so far
 
-### Progress checkpoint (2026-12-09 22:45 PT)
+### Progress checkpoint (2026-12-09 22:35 PT)
 
-- Harness v2 committed on branch `bench/graph-db-eval` as `dea6aea`; draft PR [#34](https://github.com/noetl/ehgraph/pull/34). v1 review's 1 P1 + 10 P2 all confirmed fixed by a Claude re-review; it raised one new P2 (load and host-comparison charts don't grey out failed results, report.py only), fix in progress. Codex review unavailable (usage limit).
-- v2 full runs in progress on both hosts (started 22:13 PT): size S for all 8 targets, then size M (ehgraph-bolt skipped at M). v1 results are superseded and will not be published.
-- ehgraph Bolt latency filed as [#33](https://github.com/noetl/ehgraph/issues/33).
-- Report draft revised for the license decisions, with TigerGraph's audited LDBC SNB BI results in a separate "Published audited results (not measured by us)" subsection.
-- Next: v2 results -> charts -> results commit on #34 -> merge measured numbers into the report -> wiki report page + PDF/DOCX on the box.
+- PR [#34](https://github.com/noetl/ehgraph/pull/34) (draft), branch `bench/graph-db-eval`: harness `dea6aea`, report/chart fix `2db005c` (closes the re-review's only new P2: load and host-comparison charts now flag failed/incomplete results; `export_results.sh` publishes results without `.meta-*` dirs, logs or the throwaway ArcadeDB password). Remaining review items are P3 only. Codex unavailable (usage limit).
+- v2 size-S runs (both hosts) nearly complete: ehgraph, Neo4j, Memgraph, FalkorDB, ArcadeDB, NebulaGraph pass every check on amd64; arm64 same through ArcadeDB; JanusGraph (amd64) and NebulaGraph (arm64) running. ehgraph-bolt is `partial` on both (shortest-path ops time out; see [#33](https://github.com/noetl/ehgraph/issues/33)).
+- Next on the hosts: size M for 7 targets (no ehgraph-bolt), ETA about 23:15 PT. Then: export results -> commit on #34 -> Claude review of results -> merge measured numbers into the report -> wiki report page + PDF/DOCX on the box.
+- Report draft revised for the license decisions; TigerGraph's audited LDBC SNB BI figures are in a separate "Published audited results (not measured by us)" subsection.
+- ehgraph Bolt latency filed as [#33](https://github.com/noetl/ehgraph/issues/33). v1 results are superseded and will not be published.
 
 Preliminary v1 amd64 S, p50 ms (1-hop ops/s at 32 clients): ehgraph HTTP point 0.22, 1-hop 0.26, 3-hop 19.5, write 1.48, 34.6k ops/s; Neo4j 0.48/0.41/0.62/0.98, 38.3k; Memgraph 0.11/0.16/0.76/0.12, 35.4k; FalkorDB 0.06/0.08/0.55/0.10, 77.7k; ArcadeDB 0.34/0.49/1.76/0.66, 29.3k; NebulaGraph 0.23/0.33/3.31/0.29, 16.6k; JanusGraph 0.44/0.49/7.28/1.34, 25.1k. Durability defaults differ (ehgraph and Neo4j fsync per commit; Memgraph, FalkorDB, NebulaGraph do not by default).
 
@@ -84,4 +84,4 @@ ehgraph findings: Bolt adds ~41 ms per request (no TCP_NODELAY, `crates/ehgraph/
 - 2026-12-09: Managed services (Cosmos DB, Neptune) are desk research only; no cloud deploys.
 - 2026-12-09: Benchmarks run on MS-A2 (amd64) and the DGX Spark (arm64); the Mac Studio is not used for runs (disk nearly full).
 
-Last updated 2026-12-09 22:45 PT.
+Last updated 2026-12-09 22:35 PT.
