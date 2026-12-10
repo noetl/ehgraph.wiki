@@ -27,13 +27,13 @@ Candidates (from the customer's reference ranking; its scoring method is not sta
 
 | Database | Plan | Status |
 |---|---|---|
-| ehgraph | Benchmark | harness v1: amd64 S+M, arm64 S done (all correctness checks passed); rerun with v2 pending |
-| Neo4j Community | Benchmark | harness v1: amd64 S+M, arm64 S done (all correctness checks passed); rerun with v2 pending |
-| Memgraph | Benchmark | harness v1: amd64 S+M, arm64 S done (all correctness checks passed); rerun with v2 pending |
-| FalkorDB | Benchmark | harness v1: amd64 S+M, arm64 S done (all correctness checks passed); rerun with v2 pending |
-| NebulaGraph | Benchmark | harness v1: amd64 S+M, arm64 S done (all correctness checks passed); rerun with v2 pending |
-| JanusGraph | Benchmark | harness v1: amd64 S+M, arm64 S done (all correctness checks passed); rerun with v2 pending |
-| ArcadeDB | Benchmark | harness v1: amd64 S+M, arm64 S done (all correctness checks passed); rerun with v2 pending |
+| ehgraph | Benchmark | Done: amd64 + arm64, S + M, all checks pass (Bolt at S only: shortest path 8/100 rejected by Cypher limit) |
+| Neo4j Community | Benchmark | Done: amd64 + arm64, S + M, all checks pass |
+| Memgraph | Benchmark | Done: amd64 + arm64, S + M, all checks pass |
+| FalkorDB | Benchmark | Done: amd64 + arm64, S + M, all checks pass |
+| NebulaGraph | Benchmark | Done: amd64 + arm64, S + M, all checks pass |
+| JanusGraph | Benchmark | Done: amd64 + arm64, S + M, all checks pass |
+| ArcadeDB | Benchmark | Done: amd64 + arm64, S + M, all checks pass |
 | TigerGraph | Desk research only (license §3.8 prohibits running comparative benchmarks) | Not run; cite audited LDBC SNB BI |
 | GraphDB Free | Desk research only (license Art. 15.3 bars publishing evaluation results) | Not run/published |
 | Stardog | Desk research only (evaluation license needs sign-up; anti-competitive-evaluation clause) | Not run |
@@ -59,23 +59,36 @@ Checked every candidate's license for benchmark / "DeWitt" clauses before runnin
 
 ## Results so far
 
-### Progress checkpoint (2026-12-09 22:35 PT)
+### Status (2026-12-09 23:50 PT): report ready for owner review
 
-- PR [#34](https://github.com/noetl/ehgraph/pull/34) (draft), branch `bench/graph-db-eval`: harness `dea6aea`, report/chart fix `2db005c` (closes the re-review's only new P2: load and host-comparison charts now flag failed/incomplete results; `export_results.sh` publishes results without `.meta-*` dirs, logs or the throwaway ArcadeDB password). Remaining review items are P3 only. Codex unavailable (usage limit).
-- v2 size-S runs (both hosts) nearly complete: ehgraph, Neo4j, Memgraph, FalkorDB, ArcadeDB, NebulaGraph pass every check on amd64; arm64 same through ArcadeDB; JanusGraph (amd64) and NebulaGraph (arm64) running. ehgraph-bolt is `partial` on both (shortest-path ops time out; see [#33](https://github.com/noetl/ehgraph/issues/33)).
-- Next on the hosts: size M for 7 targets (no ehgraph-bolt), ETA about 23:15 PT. Then: export results -> commit on #34 -> Claude review of results -> merge measured numbers into the report -> wiki report page + PDF/DOCX on the box.
-- Report draft revised for the license decisions; TigerGraph's audited LDBC SNB BI figures are in a separate "Published audited results (not measured by us)" subsection.
-- ehgraph Bolt latency filed as [#33](https://github.com/noetl/ehgraph/issues/33). v1 results are superseded and will not be published.
+- Harness + results merged: PR [#34](https://github.com/noetl/ehgraph/pull/34) → `155be865` (`bench/graph-db-eval/`, results in `results-2026-12-09/`). Claude Code review: four passes, final verdict no P1/P2. Codex unavailable (usage limit).
+- Report: [Graph-DB-Evaluation-Report](Graph-DB-Evaluation-Report) (wiki, with charts). Standalone PDF (67 pages), DOCX and Markdown prepared for the owner to send.
+- ehgraph Bolt latency: [#33](https://github.com/noetl/ehgraph/issues/33).
 
-Preliminary v1 amd64 S, p50 ms (1-hop ops/s at 32 clients): ehgraph HTTP point 0.22, 1-hop 0.26, 3-hop 19.5, write 1.48, 34.6k ops/s; Neo4j 0.48/0.41/0.62/0.98, 38.3k; Memgraph 0.11/0.16/0.76/0.12, 35.4k; FalkorDB 0.06/0.08/0.55/0.10, 77.7k; ArcadeDB 0.34/0.49/1.76/0.66, 29.3k; NebulaGraph 0.23/0.33/3.31/0.29, 16.6k; JanusGraph 0.44/0.49/7.28/1.34, 25.1k. Durability defaults differ (ehgraph and Neo4j fsync per commit; Memgraph, FalkorDB, NebulaGraph do not by default).
+### Headline measured numbers, size M (100,009 nodes / 999,954 edges), amd64 / arm64
 
-ehgraph findings: Bolt adds ~41 ms per request (no TCP_NODELAY, `crates/ehgraph/src/bolt.rs`); a single Cypher write ~240 ms at S vs ~1.5 ms via `graph.upsert`. Not fixed here (crate code out of scope); to be filed as issues.
+Single node, each DB capped at 8 CPUs / 8 GiB, Python client on the same host. p50 latency in ms; 32-client 1-hop ops/s (client-limited for the fastest engines, see the results README).
+
+| Engine | Load el/s | Write p50 | Point p50 | 1-hop p50 | 3-hop p50 | Shortest path p50 | 1-hop ops/s @32 | RSS after load MB |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| ehgraph | 81,209 / 39,552 | 1.47 / 14.5 | 0.23 / 0.89 | 0.26 / 0.99 | 9.63 / 13.1 | 21.2 / 25.0 | 37,299 / 33,165 | 4,080 / 4,129 |
+| Neo4j Community | 52,676 / 34,688 | 0.80 / 3.62 | 0.30 / 1.59 | 0.37 / 2.25 | 1.21 / 4.40 | 0.54 / 2.54 | 36,043 / 29,224 | 3,824 / 3,804 |
+| Memgraph | 88,160 / 69,614 | 0.12 / 0.34 | 0.11 / 0.084 | 0.16 / 0.52 | 1.41 / 2.32 | 96.2 / 143 | 36,903 / 43,494 | 811 / 754 |
+| FalkorDB | 35,091 / 28,353 | 0.11 / 1.50 | 0.068 / 0.95 | 0.089 / 1.16 | 2.00 / 2.31 | 28.2 / 7.38 | 75,501 / 52,737 | 164 / 484 |
+| ArcadeDB | 83,060 / 84,098 | 0.49 / 1.31 | 0.32 / 1.06 | 0.42 / 1.16 | 1.75 / 2.95 | 0.53 / 1.40 | 34,334 / 29,493 | 135 / 135 |
+| NebulaGraph | 208,408 / 133,415 | 0.30 / 3.48 | 0.25 / 2.04 | 0.33 / 2.27 | 5.05 / 12.9 | 2.59 / 6.67 | 15,764 / 14,524 | 320 / 344 |
+| JanusGraph | 27,687 / 23,760 | 0.91 / 7.51 | 0.39 / 2.58 | 0.48 / 2.89 | 11.3 / 19.2 | 3,987 / 3,678 | 5,629 / 13,828 | 5,470 / 5,665 |
+
+Durability defaults differ: ehgraph and Neo4j sync each commit; Memgraph, FalkorDB and NebulaGraph do not by default, so write latencies are not like-for-like. Most engines show a ~1 ms single-client floor on the arm64 host (Memgraph does not), so per-op latency is not comparable across hosts.
 
 ## Open questions
 
 - Customer workload profile (OLTP traversal vs analytics, data size, latency SLOs, cloud preference) is not stated; the report gives criteria by use case.
 
 ## Decisions
+
+- 2026-12-09: Published results exclude per-op latency samples (~34 MB, archived outside the repo), `.meta-*` dirs, logs and the throwaway ArcadeDB password.
+- 2026-12-09: Harness v1 results superseded by v2 (after review fixes) and not published.
 
 - 2026-12-09: TigerGraph is not run at all (Community license §3.8 prohibits running comparative benchmarks; no written permission). Covered from desk research with the audited LDBC SNB BI results, kept separate from our measured charts.
 - 2026-12-09: GraphDB Free is not run or published (license Art. 15.3); Stardog desk research only. All other candidates' licenses (GPL-3.0, BSL 1.1 Community, SSPL/AGPL, Apache-2.0) have no benchmark clause.
@@ -84,4 +97,4 @@ ehgraph findings: Bolt adds ~41 ms per request (no TCP_NODELAY, `crates/ehgraph/
 - 2026-12-09: Managed services (Cosmos DB, Neptune) are desk research only; no cloud deploys.
 - 2026-12-09: Benchmarks run on MS-A2 (amd64) and the DGX Spark (arm64); the Mac Studio is not used for runs (disk nearly full).
 
-Last updated 2026-12-09 22:35 PT.
+Last updated 2026-12-09 23:50 PT.
