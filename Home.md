@@ -44,6 +44,6 @@ Facts from the playbook port, image publish, and the standalone instance on kind
 ## Graph database evaluation (2026-12-09)
 
 - [Graph DB Evaluation](Graph-DB-Evaluation) — tracker for the customer evaluation ([#32](https://github.com/noetl/ehgraph/issues/32))
-- [Graph DB Evaluation Report](Graph-DB-Evaluation-Report) — the report (in progress)
+- [Graph DB Evaluation Report](Graph-DB-Evaluation-Report) — the report (2026-12-10)
 
 Last updated 2026-12-09.
