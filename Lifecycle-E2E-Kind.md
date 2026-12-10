@@ -2,7 +2,7 @@
 
 Related pages written after the 2026-12-05 run: [Lifecycle Playbooks](Lifecycle-Playbooks), [Images and Registry](Images-and-Registry), [Deployments](Deployments), [Backups](Backups), [Open Items](Open-Items).
 
-Last updated 2026-12-05.
+Last updated 2026-12-09.
 
 
 Runbook for running the ported lifecycle playbooks end to end (noetl/ehgraph#9, C25, T016). It was run once on 2026-12-05; the results are under [Verified run](#verified-run-2026-12-05). Run it on a throwaway local kind cluster, never on GKE or any shared or production cluster.
@@ -113,4 +113,4 @@ Bugs this run found, now fixed: a failed restore Job kept the claim mounted, so 
 
 ## 5. Record
 
-Post the results table on noetl/ehgraph#9 (server, worker and ehgraph image digests, kind node image, worker pool, flag state). Then close C25 in `specs/001-ehgraph-mvp/research.md` and tick T016 in `tasks.md` if step 12 passed. Delete the cluster you created for this run, and only that one.
+Post the results table (server, worker and ehgraph image digests, kind node image, worker pool, flag state) where the run is tracked; the 2026-12-05 results are recorded on [noetl/ehgraph#9](https://github.com/noetl/ehgraph/issues/9), which is now closed. C25 in `specs/001-ehgraph-mvp/research.md` records the 2026-12-05 run ([noetl/ehgraph#31](https://github.com/noetl/ehgraph/pull/31)). T016 in `tasks.md` stays unticked: tick it only when the contract playbook covers every tool in `contracts/graphdb.md`, not merely when step 12 passes (see [noetl/ehgraph#30](https://github.com/noetl/ehgraph/issues/30)). Delete the cluster you created for this run, and only that one.
