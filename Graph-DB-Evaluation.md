@@ -1,12 +1,12 @@
 # Graph DB Evaluation (tracker)
 
-Living tracker for the customer graph-database evaluation. Issue: [noetl/ehgraph#32](https://github.com/noetl/ehgraph/issues/32). Report: [Graph-DB-Evaluation-Report](Graph-DB-Evaluation-Report) (in progress). Due **Monday 2026-12-14**.
+Living tracker for the graph-database evaluation. Issue: [noetl/ehgraph#32](https://github.com/noetl/ehgraph/issues/32). Report: [Graph-DB-Evaluation-Report](Graph-DB-Evaluation-Report) (in progress). Due **Monday 2026-12-14**.
 
 ## Scope
 
 End-to-end analysis and recommendations: graph strategy, scaling, read/write throughput and latency, reliability, HA, security, operations, licensing and cost, and a strategy to design, deploy and operate graph technology at scale. ehgraph is compared against each candidate.
 
-Candidates (from the customer's reference ranking; its scoring method is not stated and is not assumed here): TigerGraph, NebulaGraph, Neo4j, Memgraph, FalkorDB, Stardog, JanusGraph, ArcadeDB, Azure Cosmos DB (Gremlin API), Amazon Neptune, GraphDB. Plus ehgraph.
+Candidates (from the initial shortlist ranking; its scoring method is not stated and is not assumed here): TigerGraph, NebulaGraph, Neo4j, Memgraph, FalkorDB, Stardog, JanusGraph, ArcadeDB, Azure Cosmos DB (Gremlin API), Amazon Neptune, GraphDB. Plus ehgraph.
 
 ## Method
 
@@ -59,16 +59,16 @@ Checked every candidate's license for benchmark / "DeWitt" clauses before runnin
 
 ## Results so far
 
-### Revision 3 (started 2026-12-11 07:30 PT)
+### Revision 3 (2026-12-11 08:00 PT): published
 
-Owner: "check all unverified points". 208 "not verified" occurrences (112 lines) in revision 2 are being re-checked against live primary sources in six parallel batches (licensing/versions, security x2, scaling/runtime, operations/marketplaces, TCO/scores/profiles); each becomes a cited fact or an explicit "not publicly disclosed" statement. Also: neutral wording replaces references to the commissioning party. Revision 2 files backed up in `v2-2026-12-10/` on the owner's box.
+Owner: "check all unverified points". All 208 "not verified" occurrences (112 lines) in revision 2 were re-checked against live primary sources (vendor docs, licence files, pricing, marketplace and SLA pages, accessed 2026-12-11) in six parallel batches; 163 patches applied with 180 dated citations. Each is now a cited fact or an explicit "not publicly disclosed" / "not documented" statement; points that depend on our own runs say "not tested / not measured". "not verified" now appears only in the legend and method statement. Notable corrections: Memgraph BSL change date (2030-09-12 on master; v3.9.0 tag malformed), Memgraph Enterprise supports Kerberos, Neptune SLA 99.99% Multi-AZ / 99.5% single-AZ, Cosmos DB data-plane RBAC not supported for Gremlin, NebulaGraph Cloud listed on Azure Marketplace, JanusGraph (BerkeleyDB JE) syncs on commit and ArcadeDB does not by default (durability notes updated). References to the commissioning party replaced with neutral wording in the report, this tracker, Home and issue #32. Claude review of the revision: 0 P1, 7 P2, all fixed. Revision 2 kept in `v2-2026-12-10/`.
 
 ### Revision 2 (2026-12-10 22:30 PT): published
 
 Owner review asked for new Executive Summary parts; no benchmark reruns. Report wiki commit `27203e6`; PDF 117 pages + DOCX on the owner's box (v1 kept alongside).
 
 - 1.1 License comparison first (legally binding): profiles P1 permissive (ehgraph, NebulaGraph OSS, ArcadeDB, JanusGraph: Apache-2.0), P2 commercial/proprietary (Neo4j EE/AuraDB, Memgraph EE, NebulaGraph EE/Cloud, FalkorDB Cloud, TigerGraph all editions incl. $0 Community, Stardog, GraphDB, Neptune, Cosmos DB), P3 copyleft/source-available (Neo4j Community GPL-3.0, FalkorDB SSPL/AGPL, Memgraph Community BSL 1.1). Benchmark/publishing clauses incl. TigerGraph EE (may run, may not publish) and Cloud, Memgraph EE §3.2(v), Neo4j online trial and Aura AUP, GraphDB Free, AWS Service Terms 1.8 (conditional), Microsoft reciprocal clause; NebulaGraph EE terms not public. Driver licenses. Why copyleft is a corporate concern.
-- 1.2 Purpose/workload baseline, requirements, weighted scoring (PROPOSED BASELINE, customer to confirm), scores with low-confidence marks and sensitivity.
+- 1.2 Purpose/workload baseline, requirements, weighted scoring (PROPOSED BASELINE, reviewers to confirm), scores with low-confidence marks and sensitivity.
 - 1.3 Security (authn, M2M, RBAC, encryption, audit, PQC, compliance); states our benchmarks ran without TLS and mostly without auth.
 - 1.4 Scaling (NebulaGraph BALANCE DATA Enterprise-only; experimental in 3.8 OSS), 1.5 Runtime, 1.6 Operations/PaaS/marketplaces (listings not verified), 1.7 Illustrative 3-year TCO from public list prices (us-east-1 / East US, 2026-12-10) with stated assumptions; enterprise licenses "by quote".
 - Fixes: reference numbering, consistent dates, independence disclosure (2.0), not-covered candidates (2.6), limitations and next steps (3.11).
@@ -98,7 +98,7 @@ Durability defaults differ: ehgraph and Neo4j sync each commit; Memgraph, Falkor
 
 ## Open questions
 
-- Customer workload profile (OLTP traversal vs analytics, data size, latency SLOs, cloud preference) is not stated; the report gives criteria by use case.
+- Target workload profile (OLTP traversal vs analytics, data size, latency SLOs, cloud preference) is not stated; the report gives criteria by use case.
 
 ## Decisions
 
@@ -112,4 +112,4 @@ Durability defaults differ: ehgraph and Neo4j sync each commit; Memgraph, Falkor
 - 2026-12-09: Managed services (Cosmos DB, Neptune) are desk research only; no cloud deploys.
 - 2026-12-09: Benchmarks run on MS-A2 (amd64) and the DGX Spark (arm64); the Mac Studio is not used for runs (disk nearly full).
 
-Last updated 2026-12-11 07:35 PT.
+Last updated 2026-12-11 08:00 PT.
