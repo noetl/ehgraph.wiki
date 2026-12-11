@@ -59,6 +59,10 @@ Checked every candidate's license for benchmark / "DeWitt" clauses before runnin
 
 ## Results so far
 
+### Revision 2 (started 2026-12-10 22:05 PT)
+
+Owner review asked for new Executive Summary parts: baseline requirements + weighted scoring (proposed, customer to confirm), license profiles (permissive / commercial / copyleft-source-available) incl. Enterprise benchmark clauses and driver licenses, security comparison (authn, M2M, RBAC, encryption, audit, PQC), scaling, runtime environments, operations/PaaS/marketplaces, illustrative 3-year TCO; plus fixes (reference numbering, dates, independence disclosure, limitations/next steps, not-covered candidates). No benchmark reruns. Status: research sections in progress (Claude Code), then integration, review, PDF/DOCX.
+
 ### Status (2026-12-09 23:50 PT): report ready for owner review
 
 - Harness + results merged: PR [#34](https://github.com/noetl/ehgraph/pull/34) → `155be865` (`bench/graph-db-eval/`, results in `results-2026-12-09/`). Claude Code review: four passes, final verdict no P1/P2. Codex unavailable (usage limit).
@@ -97,4 +101,4 @@ Durability defaults differ: ehgraph and Neo4j sync each commit; Memgraph, Falkor
 - 2026-12-09: Managed services (Cosmos DB, Neptune) are desk research only; no cloud deploys.
 - 2026-12-09: Benchmarks run on MS-A2 (amd64) and the DGX Spark (arm64); the Mac Studio is not used for runs (disk nearly full).
 
-Last updated 2026-12-09 23:50 PT.
+Last updated 2026-12-10 22:05 PT.
