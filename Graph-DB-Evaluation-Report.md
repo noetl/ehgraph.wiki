@@ -4,12 +4,742 @@
 |---|---|
 | **Date** | 2026-12-14 |
 | **Prepared** | 2026-12-10 |
-| **Desk research** | Verified against vendor documentation and official sources as of 9 December 2026 |
-| **Measurements** | Single-node container benchmark, run on 10 December 2026 (UTC) on one amd64 and one arm64 host (Section 3) |
+| **Revised** | 2026-12-11 (revision 2: added executive-summary requirements, licensing, security, scaling, runtime, operations and TCO sections) |
+| **Desk research** | Verified against vendor documentation and official sources as of 9–10 December 2026 |
+| **Measurements** | Single-node container benchmark on one amd64 and one arm64 host, run 2026-12-09 22:13–23:03 PST (2026-12-10 06:13–07:03 UTC) (Section 3) |
 
 ---
 
 ## 1. Executive summary
+
+This summary starts with the legally binding licensing picture, then the proposed baseline requirements and weighted scoring, followed by security, scaling, runtime, operations and an illustrative TCO. Section 1.8 gives the overall findings, recommendations and headline measured results. New facts in Sections 1.1–1.7 are cited as footnotes; "not verified" marks claims we could not confirm from a current primary source, and "by quote" marks prices that are not public.
+
+### 1.1 License comparison
+
+**Profiles.** P1 = permissive licence, free to use internally (Apache-2.0, MIT, BSD). P2 = commercial or proprietary: a subscription, a capacity- or node-based licence, managed-service pay-as-you-go, or a $0 proprietary "free" edition with contractual limits. P3 = copyleft or source-available with use restrictions (GPL-3.0, AGPL-3.0, SSPL-1.0, BSL 1.1). One product can fall into more than one profile, depending on the edition.
+
+#### Profile summary
+
+| Profile | Products (edition) | Public pricing |
+|---|---|---|
+| **P1 permissive** | ehgraph (Apache-2.0) [^lic1]; NebulaGraph open source (Apache-2.0) [^lic19]; ArcadeDB (Apache-2.0, "No enterprise edition") [^lic38][^lic39]; JanusGraph (Apache-2.0 code, CC-BY-4.0 docs) [^lic40] | $0. ArcadeDB sells support subscriptions only [^lic39]. |
+| **P2 commercial / proprietary** | Neo4j Enterprise and AuraDB [^lic4]; Memgraph Enterprise [^lic10][^lic11]; NebulaGraph Enterprise and Cloud [^lic20]; FalkorDB Cloud [^lic35]; TigerGraph Enterprise, Savanna and Community ($0) [^lic14][^lic17]; Stardog Enterprise, Cloud and Free ($0, evaluation only) [^lic24][^lic25][^lic27]; GraphDB Enterprise and Free ($0) [^lic29][^lic30][^lic31]; Amazon Neptune (pay-as-you-go) [^lic43]; Azure Cosmos DB for Apache Gremlin (pay-as-you-go) [^lic46] | Published: AuraDB Professional $0.09/GB/hour and Business Critical $0.20/GB/hour [^lic4]. TigerGraph Savanna $45 per GB/month, Business Critical $126 per GB/month [^lic17]. FalkorDB Cloud Startup from $73/1 GB/month, Pro from $350/8 GB/month [^lic35]. Neptune db.r5.large on demand $0.348/hour, storage $0.10/GB-month, I/O $0.20 per million requests, US East (N. Virginia) (pricing-page example; no page date) [^lic43]. Cosmos DB provisioned throughput $0.008 per 100 RU/s per hour, storage $0.25/GB-month, East US (Azure Retail Prices API, effective from 2016-04-01) [^lic46]. **By quote:** Neo4j EE, Memgraph EE (priced by memory capacity), NebulaGraph EE, TigerGraph EE (annual licence priced by data capacity), Stardog, GraphDB, FalkorDB Enterprise [^lic4][^lic11][^lic16][^lic20][^lic27][^lic31][^lic35]. |
+| **P3 copyleft / source-available** | Neo4j Community (GPL-3.0) [^lic2]; FalkorDB (SSPL-1.0 or AGPL-3.0, at the user's option) [^lic34]; Memgraph Community (BSL 1.1 with an Additional Use Grant; changes to Apache-2.0 on its change date in 2030; the current BSL file on the main branch reads "2030-21-10", which is not a valid date, so the exact day is not verified) [^lic9] | $0 |
+
+#### Licence and benchmark-clause table
+
+| Product | Edition | Licence | Profile | Key restrictions | Benchmark / publishing ("DeWitt") clause | Official client driver licences | Source |
+|---|---|---|---|---|---|---|---|
+| ehgraph | (single edition) | Apache-2.0 | P1 | Standard Apache-2.0 terms: notice and attribution | None (standard Apache-2.0 text) | Uses standard Neo4j drivers over Bolt (Apache-2.0); also HTTP and MCP [^lic1][^lic7] | [^lic1] |
+| Neo4j | Community | GPL-3.0 | P3 | Copyleft on conveyed copies. A signed commercial agreement supersedes the GPL [^lic2]. | None in GPL-3.0 | Java and Python drivers Apache-2.0 (Python driver partly under the PSF License v2) [^lic7][^lic8] | [^lic2][^lic4] |
+| Neo4j | Enterprise (self-managed) | Neo4j Software Agreement (commercial) | P2, by quote | Internal licence for business purposes for the subscription term. Bars reverse engineering and modification. Addendum 2.2(ii) bars running GPL/AGPL versions of the same project during the term plus 36 months [^lic5]. | **None found** in the Software Agreement (updated 17 Jun 2026) [^lic5]. The **Online Trial Agreement** §4(v) bars publishing or disclosing "the results of any benchmarking of the Products" without prior written permission [^lic6]. | As Community [^lic7][^lic8] | [^lic3][^lic5][^lic6] |
+| Neo4j | AuraDB (managed) | Order form / cloud terms | P2, published (see above) | Not verified | Cloud agreement not fetched; **not verified** | As Community | [^lic3][^lic4] |
+| Memgraph | Community | BSL 1.1 with an Additional Use Grant | P3 | Production use allowed only for an "Authorised Purpose" (internal business). No embedding or distribution to third parties, no database-as-a-service, no competing product. Changes to Apache-2.0 on a change date in 2030 (the current BSL file reads "2030-21-10", not a valid date; exact day not verified) [^lic9]. | None found in the BSL text [^lic9] | Neo4j Python driver (Apache-2.0) and GQLAlchemy (Apache-2.0) [^lic12][^lic13]. Other languages listed [^lic56]; their licences **not verified**. | [^lic9] |
+| Memgraph | Enterprise | Memgraph Enterprise Licence Agreement (1 Jan 2026) | P2, by quote | §3.2: no third-party access, distribution, service-bureau use, or reverse engineering [^lic10] | **Yes.** §3.2(v): may not "conduct any competitive analysis, publish or share with any third party any results of any technical evaluation or tests performed on the Software" without prior written consent [^lic10] | As Community | [^lic10][^lic11] |
+| NebulaGraph | Open source | Apache-2.0 | P1 | None beyond Apache-2.0. The README allows use as a SaaS back end [^lic19]. | None | nebula-java and nebula-go Apache-2.0 [^lic22][^lic23]. nebula-python: only an `Apache-2.0.txt` file found; **not verified** | [^lic19] |
+| NebulaGraph | Enterprise / Cloud | Commercial; terms not public | P2, by quote (Cloud is pay-as-you-go; no prices shown) | Not verified | **EE terms not public; not verified.** The website terms of service have no benchmark clause [^lic21]. | As open source | [^lic20][^lic21] |
+| FalkorDB | Server | SSPL-1.0 or AGPL-3.0 (user's choice) | P3 | Obligations if offered as a network service (see note). The vendor says both licences "permit internal and commercial use" [^lic34]. | None found | falkordb-py and falkordb-ts MIT [^lic36][^lic37]. JFalkorDB **not verified** (LICENSE returned 404). | [^lic34] |
+| FalkorDB | Cloud / Enterprise | Commercial | P2, published or tailored | Not verified | Cloud terms page returned 404; **not verified** | As above | [^lic35] |
+| TigerGraph | Community | TigerGraph Software Subscription Agreement (updated 5 Mar 2026) | P2 ($0, proprietary) | Up to 300 GB of combined graph and vector data, "solely for Your internal use" [^lic14]. Single server only [^lic16]. | **Yes.** §3.8: "not permitted to run, share or publish benchmark or comparison tests" under a Community or Enterprise Evaluation licence. The Community grant also excludes "benchmarking purposes" [^lic14]. | pyTigerGraph and ecosys (JDBC) Apache-2.0 [^lic18]. The JDBC subfolder inherits the root licence; **not verified** at artifact level. | [^lic14][^lic16] |
+| TigerGraph | Enterprise / Savanna | Same agreement / Cloud Subscription Terms | P2 (EE by quote; Savanna published) | Subscription term per order [^lic14] | **Yes.** §3.8: EE licensees may run benchmarks but "may not disclose, publicly display, publish, share or provide to any third party" the results [^lic14]. Cloud terms §3(7): may not "perform benchmarking of the Cloud Services" [^lic15]. | As Community | [^lic14][^lic15][^lic17] |
+| Stardog | Free | Stardog Free licence (rev. 13 Dec 2022) | P2 ($0, evaluation only) | "For the sole purpose of evaluating Stardog". No other business use. §3(b)(iv): no evaluation "for the purpose of competing with Stardog" [^lic24]. | No explicit benchmark clause. The anti-competitive-evaluation clause §3(b)(iv) applies [^lic24]. | pystardog and stardog.js Apache-2.0 [^lic28] | [^lic24] |
+| Stardog | Enterprise / Cloud | Enterprise Subscription Agreement v1.4 (26 Oct 2026); Cloud Essentials and Free agreement (9 Jul 2024) | P2, by quote | EE §6(b)(iii): no evaluation for competing purposes [^lic25]. Cloud §8(a): no competitive service [^lic26]. | **None found** in either agreement [^lic25][^lic26]. The pricing FAQ says EE support helps customers "run benchmark tests" [^lic27]. | As Free | [^lic25][^lic26][^lic27] |
+| GraphDB | Free | Ontotext Licence Agreement (GraphDB Free) | P2 ($0, proprietary) | Free of licence fees (Art. 6.1). The EULA limits Free to "non-production purposes" (Art. 3.3) [^lic29][^lic30]. | **Yes.** Art. 15.3: "not allowed to publish evaluation results obtained through the use of the Licensed Software without the written permission of the Licensor" [^lic29] | RDF4J BSD-3-Clause per the repository; Ontotext lists it as EDL-1.0 [^lic32][^lic30]. graphdb.js Apache-2.0 [^lic33]. | [^lic29] |
+| GraphDB | Enterprise (commercial) | Ontotext End-User Licence Agreement, plus an individual signed agreement | P2, by quote | Fees per individual agreement (Art. 5). Ontotext may amend the EULA unilaterally (Art. 25.2) [^lic30]. | **None found** in the public EULA [^lic30]. The individual signed agreement is **not public; not verified**. The Free agreement text also names Standard and Enterprise editions, so Art. 15.3 may apply if licensed under it [^lic29]. | As Free | [^lic30][^lic31] |
+| JanusGraph | (single edition) | Apache-2.0 (code); CC-BY-4.0 (docs after 27 Dec 2016) | P1 | None beyond Apache-2.0 | None | Apache TinkerPop Gremlin drivers, Apache-2.0 [^lic41] | [^lic40] |
+| ArcadeDB | (single edition) | Apache-2.0 | P1 | "FREE for any usage … no strings attached" [^lic39] | None | Dedicated driver licences **not verified** | [^lic38][^lic39] |
+| Amazon Neptune | Managed service | AWS Customer Agreement and Service Terms | P2 pay-as-you-go | AWS terms | **Permitted with conditions.** Service Terms §1.8 (updated 4 Dec 2026): you may run benchmarks, but a disclosure must include everything needed to replicate it, and AWS may benchmark your products in return [^lic42]. No Neptune-specific clause was found in the sections read; **not verified** for the full page. | TinkerPop gremlin-driver Apache-2.0 [^lic41][^lic44]. Neptune's own gremlin-client licence **not verified**. | [^lic42][^lic43] |
+| Azure Cosmos DB for Apache Gremlin | Managed service | Microsoft Product Terms (Online Services) | P2 pay-as-you-go | Microsoft terms | **Reciprocal.** "Competitive Benchmarking": a customer that offers a competitive product "waives any restrictions on competitive use and benchmark testing" by using the service; otherwise it "is not allowed to use the Online Service" [^lic45]. Customer Agreement body not readable; **not verified**. | Recommends TinkerPop 3.4.x drivers (Gremlin.NET, Java, Python, Node.js; Apache-2.0) [^lic47][^lic41] | [^lic45][^lic46] |
+
+#### Notes
+
+- **Benchmark-clause outcome.** Free editions that forbid benchmarking or publication: TigerGraph Community (§3.8) and GraphDB Free (Art. 15.3). Stardog Free is evaluation-only. Commercial terms that forbid publication: TigerGraph EE (may run, may not publish), TigerGraph Cloud (no benchmarking), Memgraph EE (§3.2(v)) and Neo4j's online trial (§4(v)). The public Neo4j Software Agreement and Stardog Enterprise Agreement contain no such clause. AWS allows benchmarking with a duty to disclose how to replicate it; Microsoft's clause is reciprocal. None of the open-source licences (Apache-2.0, GPL, AGPL, SSPL, BSL) contains a benchmark clause.
+- **Client drivers** are permissive (Apache-2.0 or MIT) for every vendor checked, including the copyleft servers (Neo4j, FalkorDB, Memgraph). Linking an application to a driver therefore does not, on its own, bring the server's copyleft terms into the application [^lic7][^lic36][^lic13].
+
+#### Why copyleft and source-available licences are a concern in corporate environments
+
+The risk depends on what the organisation does with the software, not just on the licence name.
+
+- **GPL-3.0 (Neo4j CE).** Internal use of an unmodified server is usually fine. GPL-3.0 lets you "make, run and propagate covered works that you do not convey, without conditions", and "mere interaction with a user through a computer network … is not conveying" [^lic48]. Obligations start when you **distribute** (convey) the software, for example by embedding or shipping it with a product.
+- **AGPL-3.0 (FalkorDB option).** §13 closes the network gap. If you **modify** the program, users "interacting with it remotely through a computer network" must be offered its Corresponding Source [^lic49].
+- **SSPL-1.0 (FalkorDB option).** §13 goes further. If you **offer the program as a service**, you must release the "Service Source Code", which includes "management software, user interfaces, application program interfaces" [^lic51]. MongoDB's FAQ says internal use, including by subsidiaries, does not trigger this [^lic50]. OSI does not treat SSPL as open source [^lic52].
+- **BSL 1.1 (Memgraph CE).** BSL "is not an Open Source license". Production use outside the Additional Use Grant requires a commercial licence. Each version converts to a GPL-compatible licence by its Change Date, at the latest four years after release [^lic54][^lic53]. Memgraph's grant limits production use to internal purposes and excludes embedding or distribution, database-as-a-service, and competing products [^lic9].
+
+**Linking vs network use.** Applications talk to these servers over a network protocol (Bolt, RESP, HTTP) through permissively licensed drivers. That is normally not linking. The exposure comes from modifying the server, embedding or redistributing it, or offering it as a hosted service.
+
+**Cost.** Each P3 deployment still needs legal review of the intended use: internal, embedded, SaaS or OEM. P1 products (Apache-2.0, OSI-approved [^lic55]) avoid that review for most uses. This is not legal advice.
+
+#### Sources for 1.1
+
+[^lic1]: ehgraph LICENSE (Apache License 2.0), Cargo.toml `license = "Apache-2.0"`, and README (Bolt / Neo4j drivers) — local `~/projects/ehgraph-bench/LICENSE`, `Cargo.toml`, `README.md`; repository https://github.com/noetl/ehgraph — accessed 2026-12-10
+[^lic2]: Neo4j LICENSE.txt — https://raw.githubusercontent.com/neo4j/neo4j/dev/LICENSE.txt — accessed 2026-12-10
+[^lic3]: Neo4j legal terms overview (page dated 2026-09-11) — https://neo4j.com/licensing/ — accessed 2026-12-10
+[^lic4]: Neo4j pricing (modified 2026-06-02) — https://neo4j.com/pricing/ — accessed 2026-12-10
+[^lic5]: Neo4j Software Agreement (last updated 17 Jun 2026) — https://neo4j.com/legal-terms/software-agreement/ — accessed 2026-12-10
+[^lic6]: Neo4j Online Trial Agreement §4(v) — https://neo4j.com/terms/online-trial-agreement/ — accessed 2026-12-10
+[^lic7]: Neo4j Java driver LICENSE — https://raw.githubusercontent.com/neo4j/neo4j-java-driver/6.x/LICENSE.txt — accessed 2026-12-10
+[^lic8]: Neo4j Python driver LICENSE — https://raw.githubusercontent.com/neo4j/neo4j-python-driver/6.x/LICENSE.txt — accessed 2026-12-10
+[^lic9]: Memgraph BSL 1.1 with Additional Use Grant (1 Jan 2026) — https://raw.githubusercontent.com/memgraph/memgraph/master/licenses/BSL.txt — accessed 2026-12-10
+[^lic10]: Memgraph Enterprise Licence Agreement, Global Version, 1 Jan 2026, §3.2 — https://raw.githubusercontent.com/memgraph/memgraph/master/licenses/MEL.pdf — accessed 2026-12-10
+[^lic11]: Memgraph pricing — https://memgraph.com/pricing — accessed 2026-12-10
+[^lic12]: Memgraph Python client docs — https://memgraph.com/docs/client-libraries/python — accessed 2026-12-10
+[^lic13]: GQLAlchemy LICENSE — https://github.com/memgraph/gqlalchemy — accessed 2026-12-10
+[^lic14]: TigerGraph Software Subscription Agreement (updated 5 Mar 2026) — https://www.tigergraph.com/license-agreement/ — accessed 2026-12-10
+[^lic15]: TigerGraph Cloud Subscription Terms (updated 19 Sep 2019) — https://www.tigergraph.com/tigergraph-cloud-subscription-terms/ — accessed 2026-12-10
+[^lic16]: TigerGraph comparison of editions (4.2) — https://www.tigergraph.com/docs/tigergraph-server/4.2/intro/comparison-of-editions — accessed 2026-12-10
+[^lic17]: TigerGraph pricing (no page date) — https://www.tigergraph.com/pricing/ — accessed 2026-12-10
+[^lic18]: pyTigerGraph LICENSE and ecosys LICENSE — https://github.com/tigergraph/pyTigerGraph/blob/master/LICENSE ; https://github.com/tigergraph/ecosys/blob/master/LICENSE — accessed 2026-12-10
+[^lic19]: NebulaGraph repository and LICENSE — https://github.com/vesoft-inc/nebula — accessed 2026-12-10
+[^lic20]: NebulaGraph pricing (published 24 Nov 2026) — https://www.nebula-graph.io/pricing — accessed 2026-12-10
+[^lic21]: NebulaGraph terms of service (last updated 1 Oct 2020) — https://www.nebula-graph.io/terms-of-service — accessed 2026-12-10
+[^lic22]: nebula-java LICENSE — https://github.com/vesoft-inc/nebula-java/blob/master/LICENSE — accessed 2026-12-10
+[^lic23]: nebula-go LICENSE — https://github.com/vesoft-inc/nebula-go/blob/master/LICENSE — accessed 2026-12-10
+[^lic24]: Stardog Free licence agreement — https://www.stardog.com/legal/stardog-free/ — accessed 2026-12-10
+[^lic25]: Stardog Enterprise Subscription Agreement v1.4 (26 Oct 2026) — https://stardog.com/legal/stardog-enterprise-agreement/ — accessed 2026-12-10
+[^lic26]: Stardog Cloud Essentials and Free Subscription Agreement (9 Jul 2024) — https://www.stardog.com/legal/stardog-cloud-essentials-free-subscription-agreement/ — accessed 2026-12-10
+[^lic27]: Stardog pricing — https://www.stardog.com/pricing/ — accessed 2026-12-10
+[^lic28]: pystardog and stardog.js LICENSE — https://github.com/stardog-union/pystardog/blob/main/LICENSE ; https://github.com/stardog-union/stardog.js/blob/master/LICENSE — accessed 2026-12-10
+[^lic29]: GraphDB Free licence agreement (Art. 6.1, 15.3) — https://graphdb.ontotext.com/LICENSE-GraphDB-Free.txt — accessed 2026-12-10
+[^lic30]: Ontotext End-User License Agreement (GraphDB) — https://graphdb.ontotext.com/LICENSE-GraphDB.txt — accessed 2026-12-10
+[^lic31]: Graphwise GraphDB product page — https://graphwise.ai/components/graphdb/ — accessed 2026-12-10
+[^lic32]: RDF4J LICENSE — https://github.com/eclipse-rdf4j/rdf4j/blob/main/LICENSE — accessed 2026-12-10
+[^lic33]: graphdb.js LICENSE — https://github.com/Ontotext-AD/graphdb.js/blob/master/LICENSE — accessed 2026-12-10
+[^lic34]: FalkorDB licence — https://docs.falkordb.com/references/license.md — accessed 2026-12-10
+[^lic35]: FalkorDB pricing — https://www.falkordb.com/pricing/ — accessed 2026-12-10
+[^lic36]: falkordb-py LICENSE — https://github.com/FalkorDB/falkordb-py/blob/master/LICENSE — accessed 2026-12-10
+[^lic37]: falkordb-ts LICENSE — https://github.com/FalkorDB/falkordb-ts/blob/master/LICENSE — accessed 2026-12-10
+[^lic38]: ArcadeDB LICENSE — https://github.com/ArcadeData/arcadedb/blob/main/LICENSE — accessed 2026-12-10
+[^lic39]: ArcadeDB home page — https://arcadedb.com/ — accessed 2026-12-10
+[^lic40]: JanusGraph LICENSE.txt — https://github.com/JanusGraph/janusgraph/blob/master/LICENSE.txt — accessed 2026-12-10
+[^lic41]: Apache TinkerPop LICENSE — https://github.com/apache/tinkerpop/blob/master/LICENSE — accessed 2026-12-10
+[^lic42]: AWS Service Terms §1.8 (last updated 4 Dec 2026) — https://aws.amazon.com/service-terms/ — accessed 2026-12-10
+[^lic43]: Amazon Neptune pricing — https://aws.amazon.com/neptune/pricing/ — accessed 2026-12-10
+[^lic44]: Neptune Gremlin Java clients — https://docs.aws.amazon.com/neptune/latest/userguide/access-graph-gremlin-client.html — accessed 2026-12-10
+[^lic45]: Microsoft Product Terms, For Online Services, "Competitive Benchmarking" — https://www.microsoft.com/licensing/terms/product/ForOnlineServices/all — accessed 2026-12-10
+[^lic46]: Azure Retail Prices API, Azure Cosmos DB, eastus, Consumption — https://prices.azure.com/api/retail/prices?$filter=serviceName eq 'Azure Cosmos DB' and armRegionName eq 'eastus' and priceType eq 'Consumption' ; pricing page https://azure.microsoft.com/en-us/pricing/details/cosmos-db/standard-provisioned/ — accessed 2026-12-10
+[^lic47]: Cosmos DB for Apache Gremlin support (updated 2026-04-27) — https://learn.microsoft.com/en-us/azure/cosmos-db/gremlin/support — accessed 2026-12-10
+[^lic48]: GPL-3.0 text, §0 and §2 (OSI) — https://opensource.org/license/gpl-3-0 — accessed 2026-12-10
+[^lic49]: AGPL-3.0 text, §13 (SPDX) — https://raw.githubusercontent.com/spdx/license-list-data/main/text/AGPL-3.0-only.txt — accessed 2026-12-10
+[^lic50]: MongoDB SSPL FAQ — https://www.mongodb.com/legal/licensing/server-side-public-license/faq — accessed 2026-12-10
+[^lic51]: SSPL v1 text, §13 — https://www.mongodb.com/legal/licensing/server-side-public-license — accessed 2026-12-10
+[^lic52]: OSI, "The SSPL is not an Open Source License" (19 Jan 2021) — https://opensource.org/blog/the-sspl-is-not-an-open-source-license — accessed 2026-12-10
+[^lic53]: MariaDB BSL FAQ — https://mariadb.com/bsl-faq-mariadb/ — accessed 2026-12-10
+[^lic54]: Business Source License 1.1 — https://mariadb.com/bsl11/ — accessed 2026-12-10
+[^lic55]: Apache-2.0 (OSI-approved) — https://opensource.org/license/apache-2-0 — accessed 2026-12-10
+[^lic56]: Memgraph client libraries — https://memgraph.com/docs/client-libraries — accessed 2026-12-10
+
+
+### 1.2 Baseline requirements and weighted scoring
+
+#### Purpose and workload profile (assumed baseline)
+
+> **ASSUMPTION — customer to confirm.** The customer has not specified a workload. We propose this baseline so that requirements and scores can be tested and challenged.
+
+The customer runs an **enterprise operational graph**:
+
+- online applications call it for low-latency traversals of 1–3 hops;
+- it also serves periodic analytics such as PageRank, shortest path and community detection;
+- it holds **tens of millions to billions of edges** (see the R1/R2 reference sizes in [^req5]);
+- the workload is mixed and **read-heavy, with continuous writes** arriving from systems of record through CDC or events [^req1] (§1, §7.1);
+- it needs **HA within one region**, **DR across regions**, and **enterprise security** (SSO, RBAC, TLS, audit).
+
+Hosting cloud and query language are open. If they are fixed, they become gates (pass or fail), not scores.
+
+#### Baseline requirements
+
+| ID | Group | Requirement | Measurable acceptance criterion | Priority |
+|---|---|---|---|---|
+| F1 | Functional / workload | Property-graph model with ACID transactions | Multi-statement read-write transactions; no Gremlin-subset or "no transactions" limits [^req1] (§1) | Must |
+| F2 | Functional / workload | Analytics on the same data | PageRank and shortest path available in the deployed edition, or through a supported analytics plug-in or replica | Should |
+| P1 | Performance | Online read latency | 1-hop p99 ≤ 10 ms and 3-hop p99 ≤ 50 ms at the target size and concurrency, **with TLS and authentication on** (our runs had neither [^req3]) | Must |
+| P2 | Performance | Durable write latency | Single durable (fsync-acknowledged) write p99 ≤ 20 ms; durability mode stated [^req1] (§3.3) | Must |
+| P3 | Performance | Throughput and load | Sustains the customer's peak read QPS at ≤ 70% CPU; bulk-loads the full graph within the agreed window | Should |
+| S1 | Scalability | Data growth | Holds 1B+ edges (R2) without re-platforming: sharding, or a documented scale-up path [^req4] (§1) | Must |
+| S2 | Scalability | Read scale-out | Read capacity grows by adding replicas without downtime | Should |
+| R1 | Reliability / HA / DR | In-region HA | Automatic failover with RTO ≤ 60 s and RPO = 0 (committed data), shown in a failover drill | Must |
+| R2 | Reliability / HA / DR | Cross-region DR | RPO ≤ 15 min, RTO ≤ 4 h; online backup with point-in-time restore tested quarterly | Must |
+| SEC1 | Security | Identity and access | SSO (OIDC/SAML) or LDAP; RBAC at least per graph or label; service identities with rotatable credentials [^req3] | Must |
+| SEC2 | Security | Encryption and audit | TLS for client and intra-cluster traffic; encryption at rest (native or volume); audit log of security events [^req3] | Must |
+| O1 | Operations | Deploy and observe | Official Kubernetes operator or Helm chart, or a managed service; Prometheus-compatible metrics; rolling upgrades [^req4] (§2–3) | Should |
+| L1 | Licensing / legal | Licence fit | No unresolved copyleft or SSPL obligations for the intended use; contract allows internal benchmarking (publication rights preferred) [^req2] | Must |
+| C1 | Cost | 3-year TCO | 3-year TCO including staffing within budget at R1 and R2; list price or written quote available [^req5] | Must |
+| E1 | Ecosystem | Skills and integration | Standard query language (Cypher/GQL or Gremlin), Kafka/CDC connectors, and drivers for the customer's languages; skills hireable | Should |
+
+#### Weighted scoring method
+
+> **PROPOSED BASELINE — customer to confirm the weights.**
+
+| Criterion | Weight | Fed by | Main requirement IDs |
+|---|---:|---|---|
+| Licensing fit (obligations, benchmark rights, lock-in) | 15 | Desk research [^req2] | L1 |
+| Security | 15 | Desk research [^req3] | SEC1, SEC2 |
+| HA / DR | 15 | Desk research [^req1] (§5, §6.1)[^req4] | R1, R2 |
+| Scalability | 15 | Desk research [^req4] (§1) | S1, S2 |
+| Measured performance | 15 | **Our measurements** (single-node, Community, no TLS) [^req1] (§1, §3.5); unmeasured products are scored from desk research and capped at 2 | P1–P3 |
+| Operability | 10 | Desk research plus our deployment experience [^req4] (§2–3) | O1 |
+| Ecosystem / skills | 5 | Desk research [^req1] (§5, §6) | E1, F2 |
+| TCO / price transparency | 10 | Illustrative TCO [^req5] | C1 |
+| **Total** | **100** | | |
+
+**Scale (0–5):**
+
+| Score | Meaning |
+|---:|---|
+| 0 | Absent or disqualifying |
+| 1 | Major gaps; fails a Must |
+| 2 | Partial; Must met only with significant workarounds, or evidence is weak |
+| 3 | Meets the Musts with notable caveats |
+| 4 | Meets Musts and most Shoulds |
+| 5 | Best in class among the candidates, with documented or measured evidence |
+
+**How scores are applied:**
+
+- **Edition.** Each product is scored on the edition the customer would run in production: Enterprise or managed where one exists.
+- **Performance proxy.** Measured performance comes from the Community edition we tested, and is used as a proxy for the production edition.
+- **Weighted total.** Weighted total = Σ(score × weight) / 5.
+- **Low confidence.** Where evidence is missing, the score is conservative and marked "(lc)".
+
+#### Scores
+
+| Product (scored edition) | Lic 15 | Sec 15 | HA/DR 15 | Scale 15 | Perf 15 | Ops 10 | Eco 5 | TCO 10 | **Total** |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| Amazon Neptune (managed) | 3 | 4 | 5 | 3 | 2 (lc) | 5 | 3 | 4 | **72** |
+| Neo4j Enterprise / Aura | 3 | 4 | 4 | 3 | 4 | 4 | 5 | 2 | **71** |
+| NebulaGraph (Enterprise; OSS core) | 3 | 3 (lc) | 3 (lc) | 4 (lc) | 3 | 3 | 2 | 3 | **62** |
+| ArcadeDB (Apache-2.0) | 5 | 2 (lc) | 3 (lc) | 2 | 4 | 2 (lc) | 2 | 4 | **62** |
+| TigerGraph Enterprise (desk only) | 1 | 4 | 4 | 5 | 2 (lc) | 3 | 2 (lc) | 2 | **60** |
+| Memgraph Enterprise | 2 | 4 | 3 (lc) | 2 | 4 | 3 | 3 | 2 (lc) | **58** |
+| JanusGraph (Apache-2.0) | 5 | 1 | 3 (lc) | 5 | 1 | 1 | 3 | 3 | **56** |
+| Cosmos DB for Apache Gremlin | 3 | 2 | 4 (lc) | 3 | 1 (lc) | 4 | 1 | 3 (lc) | **54** |
+| FalkorDB (SSPL/AGPL; Cloud) | 2 | 2 | 2 (lc) | 2 | 4 | 3 | 3 | 3 (lc) | **51** |
+| ehgraph 0.1.0 | 5 | 1 | 0 | 1 | 3 | 2 | 1 | 3 (lc) | **41** |
+
+**Rationale** (L = licence, S = security, H = HA/DR, Sc = scale, P = performance, O = operations, E = ecosystem, T = TCO):
+
+- **Neptune.**
+  - L3: pay-as-you-go; benchmarking allowed if disclosed; AWS-only lock-in [^req2].
+  - S4: IAM/SigV4, TLS required, KMS; no property-level access control [^req3].
+  - H5: 99.99% Multi-AZ SLA, Global Database RPO/RTO [^req1] (§6.1).
+  - Sc3: single writer, 15 replicas, 128 TiB [^req4] (§1).
+  - P2 (lc): not measured.
+  - O5: fully managed [^req4] (§3).
+  - E3: three query languages, AWS only [^req1] (§6.1).
+  - T4: published prices; R1 $273k, R2 $1.02M over 3 years [^req5].
+- **Neo4j EE.**
+  - L3: by quote; no benchmark clause in the Software Agreement, but the trial bars publication [^req2].
+  - S4: LDAP, OIDC, property-level RBAC, intra-cluster TLS; no native at-rest encryption [^req3].
+  - H4: clustering and online backup in EE; Aura Business Critical 99.95% [^req4][^req5].
+  - Sc3: no write sharding; composite databases are EE only [^req4] (§1).
+  - P4: lowest 3-hop (1.21 ms) and near-best shortest path (0.54 ms; ArcadeDB 0.53 ms) with durable writes (0.80 ms) [^req1] (§1).
+  - O4: Helm; Aura on three clouds [^req4] (§2).
+  - E5: GDS, CDC/Kafka, GQL [^req1] (§6.1).
+  - T2: EE by quote; Aura Business Critical R1 $1.41M [^req5].
+- **NebulaGraph.**
+  - L3: Apache-2.0 core frozen at 3.8.0; new features ship in closed EE [^req1] (§1)[^req2].
+  - S3 (lc): EE adds property-level permissions, LDAP and audit; at-rest encryption not verified; OSS has auth off by default [^req3].
+  - H3 (lc): Raft replicas; DR not evidenced [^req4] (§1).
+  - Sc4 (lc): distributed partitions; `BALANCE DATA` is EE [^req4] (§1).
+  - P3: fastest load (208k elements/s), but 3-hop 5.05 ms and 15.8k ops/s [^req1] (§1).
+  - O3: operator; backup and restore in Community [^req4] (§3).
+  - E2: no audited benchmarks; OSS line stalled [^req1] (§6.1).
+  - T3: $0 OSS (R2 $960k); EE by quote [^req5].
+- **ArcadeDB.**
+  - L5: Apache-2.0, no enterprise edition [^req2].
+  - S2 (lc): root password enforced, type-level permissions; SSL off by default; LDAP and audit not verified [^req3].
+  - H3 (lc): free Raft HA; details not verified [^req4] (§1).
+  - Sc2: full copy per node, no sharding [^req1] (§6.1).
+  - P4: shortest path 0.53 ms, 135 MiB RSS [^req1] (§1).
+  - O2 (lc): Kubernetes, backup and metrics not verified [^req4].
+  - E2: smaller ecosystem [^req1] (§6.1).
+  - T4: $0, with optional $599 per server per month support [^req5].
+- **TigerGraph EE.**
+  - L1: Community forbids benchmarking; EE forbids publishing results [^req2].
+  - S4: LDAP, SAML, OIDC, row policies, TLS 1.3; at-rest encryption not native [^req3].
+  - H4: EE replication, cross-region, point-in-time restore [^req1] (§6.1).
+  - Sc5: native MPP; audited LDBC BI at SF10000 [^req4] (§1).
+  - P2 (lc): not measured by us.
+  - O3: operator; Savanna is AWS only [^req4].
+  - E2 (lc): little evidence in our files.
+  - T2: Savanna R2 $2.55M; EE by quote [^req5].
+- **Memgraph EE.**
+  - L2: BSL in Community; EE §3.2(v) bars publishing test results [^req2].
+  - S4: RBAC/LBAC/PBAC, SSO, audit, cluster TLS [^req3].
+  - H3 (lc): EE automatic failover; backup and DR not verified [^req4].
+  - Sc2: in-memory, no sharding [^req4] (§1).
+  - P4: among the lowest write and point-read latencies (FalkorDB lower on amd64; Memgraph lowest on arm64), but writes not fsynced, and shortest path 96 ms [^req1] (§1).
+  - O3: HA Helm chart; metrics are EE [^req4] (§3).
+  - E3: GraphRAG focus [^req1] (§6.1).
+  - T2 (lc): by quote; R2 infrastructure not costed [^req5].
+- **JanusGraph.**
+  - L5: Apache-2.0 [^req2].
+  - S1: no auth by default, no authorizer [^req3].
+  - H3 (lc): through the backend; eventual consistency [^req1] (§6.1).
+  - Sc5: Cassandra, Scylla or HBase [^req4] (§1).
+  - P1: slowest shortest path (3,987 ms) and 5.6k ops/s, measured on BerkeleyDB [^req1] (§1).
+  - O1: two distributed systems; no Prometheus reporter [^req4] (§3).
+  - E3: TinkerPop standard.
+  - T3: $0 licence; highest staffing [^req5].
+- **Cosmos DB Gremlin.**
+  - L3: reciprocal benchmark clause; Azure lock-in [^req2].
+  - S2: account keys only; Entra RBAC for Gremlin not verified [^req3].
+  - H4 (lc): multi-region writes and continuous backup [^req1] (§6.1).
+  - Sc3: automatic partitioning, but a graph-unfriendly partition model [^req1] (§6.1).
+  - P1 (lc): not measured; 30 s timeout and `repeat()` limited to 32 [^req1] (§1).
+  - O4: managed.
+  - E1: Microsoft steers new and migrating workloads elsewhere [^req1] (§1).
+  - T3 (lc): lowest list price (R1 $105k), but RU adequacy not verified [^req5].
+  - **Fails F1** (no transactions).
+- **FalkorDB.**
+  - L2: SSPL/AGPL needs legal review [^req2].
+  - S2: Redis ACLs; `nopass` by default [^req3].
+  - H2 (lc): replicas; persistence off by default [^req4].
+  - Sc2: a single graph is not sharded [^req4] (§1).
+  - P4: best 1-hop (0.089 ms) and 75.5k ops/s; writes not synced [^req1] (§1).
+  - O3: needs Redis skills [^req4] (§3).
+  - E3: GraphRAG SDK [^req1] (§6.1).
+  - T3 (lc): Cloud from $350 per 8 GB; not costed at R1/R2 [^req5].
+- **ehgraph.**
+  - L5: Apache-2.0 [^req2].
+  - S1: no TLS; static tokens; unauthenticated metrics [^req3].
+  - H0: no replica [^req4] (§1).
+  - Sc1: single node; design point about 10^6 elements [^req4] (§2).
+  - P3: strong point and 1-hop reads, weak 3-hop, shortest path and writes [^req1] (§1).
+  - O2: StatefulSet, playbooks, Prometheus, backup to GCS; own team only [^req4] (§3).
+  - E1: pre-1.0, no vendor.
+  - T3 (lc): not costed [^req5].
+  - **Fails R1/S1.**
+
+**Sensitivity** (weights renormalised to 100):
+
+- **Licensing weight doubled.** Neptune 70.4, Neo4j 69.6, ArcadeDB 67.0, NebulaGraph and JanusGraph 61.7, Memgraph 55.7, TigerGraph and Cosmos DB 54.8, FalkorDB 49.6, ehgraph 48.7.
+  - Apache-2.0 products rise; ArcadeDB moves to third.
+  - TigerGraph falls from fifth to joint seventh.
+- **Performance weight doubled.** Neo4j 72.2, Neptune 67.8, ArcadeDB 64.3, NebulaGraph 61.7, Memgraph 60.9, TigerGraph 57.4, FalkorDB 54.8, JanusGraph 51.3, Cosmos DB 49.6, ehgraph 43.5.
+  - Neo4j takes first place.
+  - JanusGraph drops to eighth.
+- **Stable in both:** the top two (Neptune and Neo4j, within about 4 points of each other) and the bottom place (ehgraph). Gaps under about 5 points should be treated as ties.
+- **Gates come before scores.** If the customer is not on AWS, Neptune is out. If F1 is a Must, Cosmos DB Gremlin is out.
+
+**Relation to the customer's reference ranking ("v2"/"now").** The customer's ranking puts TigerGraph (78) and NebulaGraph (75) first and Neptune tenth (47) [^req1] (§2.1). Its method was not shared, and we do not infer one.
+
+Our baseline differs from it because of three things:
+
+- licensing and benchmark rights carry weight here;
+- unmeasured products are capped on performance;
+- HA/DR guarantees are credited for managed services.
+
+This lowers TigerGraph and raises Neptune and ArcadeDB, consistent with the commentary in [^req1] (§6.1). If the customer's ranking mainly weights very-large-scale analytics, its order is defensible for that workload [^req1] (§6.1). The two rankings answer different questions until the workload and weights above are confirmed.
+
+#### Sources for 1.2
+
+[^req1]: report-v1.md (this directory; sections as cited: §1 Executive summary, §2.1 Candidates, §3.3 Durability, §3.5 Per-workload results, §5 Profiles, §6.1 Reference ranking commentary, §7.1 Reference architecture) — accessed 2026-12-10
+[^req2]: sec-license.md (this directory), licence and benchmark-clause table and notes — accessed 2026-12-10
+[^req3]: sec-security.md (this directory), main table, Community/free gaps, benchmark auth/TLS state — accessed 2026-12-10
+[^req4]: sec-scale-runtime-ops.md (this directory), §1 Scaling, §2 Runtime, §3 Operations — accessed 2026-12-10
+[^req5]: sec-tco.md (this directory), R1/R2 reference deployments and 3-year TCO tables — accessed 2026-12-10
+
+
+### 1.3 Security comparison
+
+"n/a" means the item does not apply, for example compliance certificates for a product with no managed offering. "not verified" means we found no current vendor or platform statement for it.
+
+#### Main table
+
+| Product / edition | User authentication (native · LDAP · OIDC/SAML SSO · Kerberos) | Machine-to-machine auth (mTLS · workload identity · API tokens/rotation) | Authorization granularity | Encryption in transit (client · intra-cluster) | Encryption at rest | Audit logging | Post-quantum (PQC) TLS | Compliance certs (managed offering) |
+|---|---|---|---|---|---|---|---|---|
+| **Neo4j Community** (self-managed; what we benchmarked) | Native users only. "A limited set of user management functions" [^sec1]. No LDAP, SSO or Kerberos (all three are documented as Enterprise) [^sec4][^sec5] | Client certs: the SSL framework supports `client_auth=REQUIRE` (mutual auth) [^sec6]; its edition is not stated. API tokens: not verified | **None.** "In Neo4j Community Edition there are no roles, but all users have implied administrator privileges" [^sec2] | Bolt/HTTPS TLS through the SSL framework. Bolt encryption is **off by default** [^sec6]. No cluster in Community | Not native. The checklist says "Use volume encryption (e.g., Bitlocker)" [^sec10] | `security.log` is listed as Enterprise [^sec9]. Community: not verified | See the Neo4j Enterprise row; Community applicability not verified | n/a |
+| **Neo4j Enterprise** | Native, LDAP/AD [^sec4], OIDC SSO [^sec5], Kerberos via the Kerberos Add-on [^sec1] (add-on edition not verified). SAML: not verified | mTLS (`client_auth=REQUIRE`) [^sec6]. API tokens and workload identity: not verified | RBAC with fine-grained privileges down to property level (`READ {property}`) [^sec3] | TLS for Bolt, HTTPS, intra-cluster (ports 6000/7000/7688) and backup [^sec6] | Not native; volume encryption recommended [^sec10] | `security.log` (Enterprise), which records security events [^sec9] | **Yes, Bolt only.** X25519MLKEM768 with the OpenSSL provider and OpenSSL ≥ 3.5, since 2026.05 [^sec7][^sec8]. HTTP is not supported yet, "pending backporting … to the LTS versions of the JVM" [^sec6] | n/a (see Aura) |
+| **Neo4j Aura** (managed) | Not verified per tier | Workload identity and API tokens: not verified | Not verified per tier | "Aura always requires encrypted connections" [^sec11] | AES-256 through the cloud provider; customer-managed keys supported [^sec11] (tier not verified) | Trust Center lists "Audit Logging" [^sec12] (scope not verified) | Not verified for Aura endpoints | SOC 2 Type 2, ISO/IEC 27001:2022, HIPAA (listed) [^sec12]. FedRAMP: not verified |
+| **Memgraph Community** (benchmarked) | Native users and passwords ("supported within the Community version") [^sec14]. LDAP and SSO are Enterprise [^sec16][^sec17] | mTLS: not verified. Workload identity and API tokens: not verified | **No RBAC.** Roles need Enterprise [^sec15][^sec16]. A user created without a password can log in "using any password" [^sec14] | Bolt TLS (`--bolt-cert-file`/`--bolt-key-file`); no edition restriction stated [^sec18] | Not verified | No; the audit log is Enterprise [^sec19] | Not verified | n/a |
+| **Memgraph Enterprise / Cloud** | Native, LDAP, SSO (OIDC, SAML) through auth modules [^sec16][^sec17]. Kerberos: not verified | Not verified | RBAC, label-based (LBAC) and property-based (PBAC) access control [^sec16] | Bolt TLS. Intra-cluster TLS (`--cluster-cert-file`, `--cluster-ca-file`) [^sec18]. Cloud: "All connections use SSL" (self-signed certificate) [^sec20] | Not verified | Query audit log (`--audit-enabled`) [^sec19] | Not verified | Not verified (no trust or compliance page found) |
+| **NebulaGraph 3.8 (open source)** (benchmarked) | Native only. **Authentication is disabled by default**: root plus any password is accepted until `--enable_authorize=true` [^sec21]. LDAP is Enterprise [^sec23] | mTLS: the NebulaGraph Operator lists mTLS [^sec28]. Engine-level client certs: not verified | Built-in roles per graph space (GOD, ADMIN, DBA, USER, GUEST). "Does not support custom roles" [^sec22] | SSL client↔graphd and between graph/meta/storage. `enable_ssl` defaults to false [^sec24] | Not verified | No; the audit log is Enterprise [^sec23][^sec25] | Not verified | n/a |
+| **NebulaGraph Enterprise 5.x** | LDAP and RBAC [^sec25]. The pricing page lists SAML 2.0 and OIDC [^sec27] (edition not verified). Kerberos: not verified | Not verified | Fine-grained "down to the property level" [^sec26] | TLS (as open source) [^sec24][^sec27] | Not verified | Audit log [^sec25] | Not verified | Not verified |
+| **TigerGraph Community** (not benchmarked; licence) | Password only. "LDAP and SSO": No [^sec29]. Auth is **off by default**; default superuser `tigergraph`/`tigergraph` [^sec30][^sec31] | REST tokens via `/requesttoken` [^sec31] | "Built-in roles only" [^sec29] | **No TLS**: "Data in-transit encryption (TLS) is not available" [^sec34] | Listed as "Encryption at rest" [^sec29]. Done at disk or kernel level, "invisible to TigerGraph" [^sec36] | Audit log exists, disabled by default [^sec37] (edition not stated) | No (no TLS) | n/a |
+| **TigerGraph Enterprise / Savanna** | Password, LDAP [^sec32], SAML 2.0 SSO [^sec34], OIDC [^sec33]. Kerberos: not verified | REST bearer tokens via `/requesttoken` [^sec31]; lifetime and rotation not verified. LDAP client certs not supported [^sec32] | RBAC with object privileges and **vertex-level row policies** (not edges) [^sec30][^sec39] | TLS 1.2/1.3. TLS 1.3 is the default for client and internal cluster traffic [^sec35] | Disk, kernel or FUSE encryption, not native [^sec36]. Compliance page: "AES 256 Encryption at Rest" [^sec38] | `System.Audit.Enable` (off by default) [^sec37] | **Yes (client-facing).** TLS 1.3 X25519MLKEM768 from 4.2.3. Not for intra-cluster, LDAP/SSO, Kafka or Java clients [^sec35] | Savanna: SOC 2 Type 2. DB: PCI-DSS [^sec29][^sec34]. ISO 27001 [^sec38]. HIPAA and FedRAMP: not verified |
+| **FalkorDB (SSPL/OSS)** (benchmarked) | Redis/Valkey `AUTH` and ACL users [^sec40][^sec45]. Default Redis user `on nopass` [^sec45]. Auth only with `--requirepass` [^sec41]. No LDAP, SSO or Kerberos (not verified as absent) | Redis TLS is mutual by default (`tls-auth-clients`) when built with TLS [^sec46]. Whether the FalkorDB image is built with TLS: not verified | Command ACL plus per-graph read/write key patterns (`%R~`, `%W~`; `GRAPH.RO_QUERY`) [^sec40]. No property level | Redis `tls-port`, `tls-replication`, `tls-cluster` [^sec46] (image support not verified) | Not verified | `ACL LOG` only (auth attempts and rule changes) [^sec40] | Not verified. Redis documents `tls-groups` but no PQC [^sec46] | n/a |
+| **FalkorDB Cloud** | Not verified (no SSO stated) [^sec42] | Not verified | "Graph Access Control" on all tiers [^sec42] | TLS on Startup tier and above; not on Free. VPC on Enterprise [^sec42] | Encrypted at rest; keys in the cloud KMS, "rotated annually" [^sec44] | Trust Center lists "Audit Logging" [^sec44] | Not verified | SOC 2 Type II [^sec43][^sec44]. HIPAA (listed) [^sec44]. ISO 27001 and FedRAMP: not verified |
+| **ArcadeDB** (single Apache-2.0 edition; "no separate enterprise edition" [^sec52]) (benchmarked) | Native users. **Root password required** at first start (PBKDF2-hashed) [^sec48][^sec49]. LDAP, SSO and Kerberos: not verified | HA cluster token and mTLS: not verified | Users and groups per database, permissions down to **type level** (create/read/update/delete records) [^sec50]. Property level: not found | SSL disabled by default ("Consider enabling") [^sec49]. HA peer transfers encrypted when `arcadedb.ssl.enabled=true` [^sec51] | Not verified | Not verified | Not verified (JVM: see note) | n/a (support subscriptions only [^sec52]) |
+| **JanusGraph** (Gremlin Server, Apache 2.0) (benchmarked) | **No auth by default** ("allow all requests") [^sec54]. `JanusGraphSimpleAuthenticator` (HTTP basic/SASL) [^sec53]. Kerberos through TinkerPop [^sec54]. LDAP and SSO: not verified | Client certs: `ssl.needClientAuth=REQUIRE` [^sec54]. HMAC session tokens, 1 h expiry by default [^sec53] | **None built in.** "Gremlin Server is not shipped with `Authorizer` implementations" [^sec54] | `ssl.enabled` defaults to false [^sec54]. Intra-cluster depends on the storage backend (not verified) | Not verified (storage backend) | `enableAuditLog` (default false) logs the user, address and query [^sec54] | Not verified (JVM: see note) | n/a |
+| **Stardog** (Free / Enterprise / Cloud) (not benchmarked) | Native (default `admin`/`admin`, "minimal and insecure") [^sec77], LDAP [^sec78], Kerberos [^sec79], OAuth 2.0 JWT (Entra ID, Okta) [^sec80]. **Free: no LDAP** [^sec85] | JWT bearer tokens [^sec80]. mTLS: not verified | RBAC [^sec77]. Named-graph security (off by default) [^sec81]. Property-level masking (off by default, "not production-ready") [^sec82] | Client TLS (`--enable-ssl`/`--require-ssl`) [^sec83]. Cluster TLS: not verified | Not verified | Not verified | Not verified (JVM: see note) | Cloud: SOC 2 **Type I** report [^sec84]. ISO 27001 and HIPAA: not verified |
+| **GraphDB Free** (not benchmarked) | **Security off by default**; `admin`/`root` [^sec86]. Basic and GDB token auth [^sec87]. LDAP, OpenID/OAuth and Kerberos are **Enterprise only** [^sec88] | GDB tokens [^sec87]. X.509 client certs: Enterprise only [^sec88] | Per-repository read/write roles (ROLE_USER etc.) [^sec87]. FGAC: Enterprise [^sec88][^sec89] | HTTPS for client and cluster [^sec90] | Native AES-256-GCM per repository DEK [^sec90] (edition not stated) | Audit trail via `graphdb.audit.role` [^sec91] (edition not stated) | Not verified (JVM: see note) | n/a |
+| **GraphDB Enterprise** | Local, LDAP, OpenID Connect/OAuth, Kerberos [^sec87][^sec88] | X.509 client certificates [^sec88]; GDB tokens [^sec87] | Hierarchical RBAC plus statement-level FGAC (subject/predicate/object/context). Default policy is allow; admins bypass [^sec89] | HTTPS for client and cluster [^sec90] | Native AES-256-GCM, chosen at repository creation [^sec90] | Audit trail [^sec91] | Not verified | Graphwise: SOC 2 Type 2, ISO/IEC 27001:2022 (scope not stated) [^sec92]. HIPAA: not verified |
+| **Amazon Neptune** (managed) | No native DB users found. IAM SigV4 when IAM DB auth is enabled; federation via IAM Identity Center [^sec56] | IAM roles (workload identity), SigV4 [^sec56]. mTLS: not verified | IAM actions `ReadDataViaQuery`, `WriteDataViaQuery`, `DeleteDataViaQuery` on the database resource [^sec57][^sec58]. No property level found | **TLS required** (HTTPS only), TLS ≥ 1.2, TLS 1.3 from engine 1.3.2.0 [^sec59] | KMS; you can supply your own key (default `aws/rds`). Fixed at creation [^sec60] | `neptune_enable_audit_log` (IAM ARN, payload) [^sec61] | **Not verified.** AWS is deploying ML-KEM to public endpoints, but Neptune is not named [^sec66] | SOC [^sec62], ISO 27001 [^sec63], HIPAA-eligible [^sec64], FedRAMP Moderate and High (GovCloud) [^sec65] |
+| **Azure Cosmos DB for Apache Gremlin** (managed) | Account key used as password (username `/dbs/<db>/colls/<graph>`) [^sec68]. No per-user identities. Entra data-plane RBAC is documented for NoSQL only [^sec70]; **for Gremlin, not verified** | Primary/secondary key rotation [^sec69]. Managed identities recommended [^sec67]. Disabling keys (`disableLocalAuth`) is documented for NoSQL only [^sec70] | Account-level keys. No property level | Minimum TLS 1.2. TLS 1.3 enabled since 31 March 2025 [^sec73] | AES-256 always on; customer-managed keys at account creation [^sec71][^sec72] | Resource (data-plane) logs to Log Analytics [^sec74] (Gremlin category not verified) | Not verified | FedRAMP High (Cosmos DB) [^sec75]. SOC 2, ISO 27001 and HIPAA: not verified (scope list in a Service Trust Portal PDF [^sec76]) |
+| **ehgraph** (Apache 2.0, pre-1.0) (benchmarked) | No user directory. `[auth] mode = "bearer"` or `"disabled"` [^sec97][^sec98]. Bolt `HELLO` basic/bearer maps to an ehgraph token [^sec99]. No LDAP, SSO or Kerberos documented | Static bearer tokens in `config.toml` grants [^sec98]. Rotation not documented. Backups to GCS via GKE Workload Identity or a service-account key [^sec101] | Per-namespace read and/or write grants. `namespace = "*"` is an operator grant. Health and metrics are unauthenticated [^sec97]. No roles, no property level | **No native TLS.** Bolt is "plaintext: loopback, or put TLS in front"; Bolt TLS is a ❌ TARGET [^sec99]. HTTP-listener TLS is not documented | Not documented | Not documented | n/a (no TLS) | n/a (no managed offering) |
+
+#### What the Community/free editions lack (verified)
+
+- **Neo4j Community.** No roles at all: every user has implied admin rights [^sec2]. RBAC, fine-grained privileges, LDAP and OIDC SSO are Enterprise [^sec1][^sec3][^sec4][^sec5]. `security.log` is Enterprise [^sec9]. Bolt TLS is off by default in every edition [^sec6].
+- **Memgraph Community.** Has users and passwords [^sec14]. RBAC, LBAC/PBAC, LDAP/SSO and the audit log are Enterprise [^sec16][^sec19].
+- **NebulaGraph 3.8 open source.** Authentication is off until `enable_authorize=true`; until then root with any password is accepted [^sec21]. Only five built-in per-space roles [^sec22]. LDAP and the audit log are Enterprise [^sec23][^sec25]. SSL is off by default [^sec24]. Property-level permissions exist only in Enterprise 5.x [^sec26].
+- **TigerGraph Community.** No LDAP or SSO, built-in roles only, and no TLS in transit [^sec29][^sec34].
+- **FalkorDB OSS.** The default Redis user has no password [^sec45]. ACLs work at command and graph level only [^sec40]. Redis TLS exists in the engine, but whether the OSS image is built with it is not verified [^sec46]. On FalkorDB Cloud, TLS starts at the Startup tier [^sec42].
+- **GraphDB Free.** Security is off by default [^sec86]. LDAP, OpenID/OAuth, Kerberos, X.509 and FGAC are Enterprise [^sec88].
+- **Stardog Free.** No LDAP integration [^sec85]. Its licence allows evaluation only ("any business purpose other than evaluating … is expressly prohibited") [^85b].
+- **JanusGraph and ArcadeDB.** No paid edition gates security [^sec52]. JanusGraph ships no authorizer [^sec54]. ArcadeDB has type-level, not property-level, permissions [^sec50].
+
+#### Our benchmarks ran without authentication or TLS
+
+Every engine was a single container bound to `127.0.0.1` (host network), with **no TLS on any connection** (`bolt://`, `ws://`, `http://`, plain Redis and Nebula Thrift) [^sec102].
+
+| Engine | Auth state in our harness | Evidence |
+|---|---|---|
+| Neo4j Community 5.26.35 | Off: `NEO4J_AUTH=none` | `dbs/neo4j.sh` [^sec102] |
+| ehgraph | Off: `[auth] mode = "disabled"` | `dbs/ehgraph.sh` [^sec102] |
+| Memgraph 3.9 (MAGE) | Defaults; no users created. The adapter connects with `auth=None` | `dbs/memgraph.sh`, `adapters/cypher_bolt.py` [^sec102]. Memgraph has no users until one is created [^sec14] |
+| FalkorDB v4.22.6 | Defaults; no `requirepass`, so the Redis default user is `nopass` | `dbs/falkordb.sh` [^sec102]; [^sec41][^sec45] |
+| NebulaGraph v3.8.0 | Defaults; `enable_authorize` not set, so authentication is disabled. The adapter's `root`/`nebula` login is accepted with any password | `dbs/nebula.sh`, `adapters/nebula.py` [^sec102]; [^sec21] |
+| JanusGraph 1.2.0 | Defaults; no authenticator configured. The adapter connects without credentials | `dbs/janusgraph.sh`, `adapters/janusgraph.py` [^sec102]. Gremlin Server default is `AllowAllAuthenticator` [^sec54]; the JanusGraph sample `gremlin-server.yaml` has no `authentication` or `ssl` block [^sec55] |
+| ArcadeDB | **On**: root password required (`-Darcadedb.server.rootPassword`), HTTP Basic on every request | `dbs/arcadedb.sh`, `adapters/arcadedb.py` [^sec102]; [^sec48] |
+
+Production deployments with TLS and authentication will be somewhat slower than our figures. We found no cited source that quantifies this overhead for any of these engines, so we do not estimate it.
+
+#### Notes on post-quantum readiness
+
+- **JVM engines** (Neo4j, ArcadeDB, JanusGraph, Stardog, GraphDB):
+  - JEP 527 (hybrid X25519MLKEM768 key exchange for TLS 1.3, on by default) is "Closed / Delivered" in **JDK 27** [^sec93].
+  - Neo4j says its non-Bolt interfaces wait for a backport to LTS JVMs [^sec6].
+  - For the other JVM products, we found no vendor statement on JDK 27 support or PQC, so they are marked **not verified**.
+- **Native stacks.**
+  - OpenSSL 3.5 offers X25519MLKEM768 by default [^sec95]. Neo4j and TigerGraph rely on this, or on equivalent TLS 1.3 support [^sec7][^sec35].
+  - Go 1.24 enables X25519MLKEM768 by default [^sec94]. No product here was verified to use it.
+- **Cloud endpoints.**
+  - AWS names CloudFront, IAM, KMS and S3 for hybrid ML-KEM, but not Neptune [^sec66].
+  - We found no Microsoft statement for Cosmos DB.
+
+#### Sources for 1.3
+
+[^sec1]: https://neo4j.com/docs/operations-manual/current/authentication-authorization/
+[^sec2]: https://neo4j.com/docs/operations-manual/current/authentication-authorization/manage-users/
+[^sec3]: https://neo4j.com/docs/operations-manual/current/authentication-authorization/manage-privileges/
+[^sec4]: https://neo4j.com/docs/operations-manual/current/authentication-authorization/ldap-integration/
+[^sec5]: https://neo4j.com/docs/operations-manual/current/authentication-authorization/sso-integration/
+[^sec6]: https://neo4j.com/docs/operations-manual/current/security/ssl-framework/
+[^sec7]: https://neo4j.com/docs/operations-manual/current/security/ssl-post-quantum/
+[^sec8]: https://neo4j.com/release-notes/database/neo4j-2026-05-0/
+[^sec9]: https://neo4j.com/docs/operations-manual/current/monitoring/logging/
+[^sec10]: https://neo4j.com/docs/operations-manual/current/security/checklist/
+[^sec11]: https://neo4j.com/docs/aura/security/encryption/
+[^sec12]: https://trust.neo4j.com/
+[^sec14]: https://memgraph.com/docs/database-management/authentication-and-authorization/users
+[^sec15]: https://memgraph.com/docs/database-management/authentication-and-authorization
+[^sec16]: https://memgraph.com/docs/database-management/enabling-memgraph-enterprise
+[^sec17]: https://memgraph.com/docs/database-management/authentication-and-authorization/auth-system-integrations
+[^sec18]: https://memgraph.com/docs/database-management/ssl-encryption
+[^sec19]: https://memgraph.com/docs/database-management/logs
+[^sec20]: https://memgraph.com/docs/memgraph-cloud/
+[^sec21]: https://docs.nebula-graph.io/3.8.0/7.data-security/1.authentication/1.authentication/
+[^sec22]: https://docs.nebula-graph.io/3.8.0/7.data-security/1.authentication/3.role-list/
+[^sec23]: https://docs.nebula-graph.io/3.5.0/7.data-security/1.authentication/4.ldap/
+[^sec24]: https://docs.nebula-graph.io/3.8.0/7.data-security/4.ssl/
+[^sec25]: https://www.download.nebula-graph.io/enterprise
+[^sec26]: https://www.download.nebula-graph.io/posts/enterprise_5.0_GA_announcement
+[^sec27]: https://www.nebula-graph.io/pricing
+[^sec28]: https://github.com/vesoft-inc/nebula-operator
+[^sec29]: https://www.tigergraph.com/docs/tigergraph-server/4.2/intro/comparison-of-editions
+[^sec30]: https://www.tigergraph.com/docs/tigergraph-server/4.2/user-access/
+[^sec31]: https://www.tigergraph.com/docs/tigergraph-server/4.2/user-access/enabling-user-authentication
+[^sec32]: https://www.tigergraph.com/docs/tigergraph-server/4.2/user-access/ldap
+[^sec33]: https://www.tigergraph.com/docs/tigergraph-server/4.2/user-access/sso-with-oidc
+[^sec34]: https://www.tigergraph.com/docs/tigergraph-server/4.2/security/
+[^sec35]: https://www.tigergraph.com/docs/tigergraph-server/4.2/security/encrypting-connections
+[^sec36]: https://www.tigergraph.com/docs/tigergraph-server/4.2/security/encrypting-data-at-rest
+[^sec37]: https://tigergraph.com/docs/tigergraph-server/4.2/troubleshooting/audit-log
+[^sec38]: https://tigergraph.com/compliance/
+[^sec39]: https://www.tigergraph.com/docs/tigergraph-server/4.2/user-access/rbac-row-policy/row-policy-overview
+[^sec40]: https://docs.falkordb.com/commands/acl
+[^sec41]: https://docs.falkordb.com/operations/docker.md
+[^sec42]: https://www.falkordb.com/plans/
+[^sec43]: https://www.falkordb.com/news-updates/soc2-type-2-certification/
+[^sec44]: https://trust.falkordb.com/
+[^sec45]: https://redis.io/docs/latest/operate/oss_and_stack/management/security/acl/
+[^sec46]: https://redis.io/docs/latest/operate/oss_and_stack/management/security/encryption/
+[^sec48]: https://docs.arcadedb.com/arcadedb/how-to/operations/users
+[^sec49]: https://docs.arcadedb.com/arcadedb/how-to/operations/server
+[^sec50]: https://docs.arcadedb.com/arcadedb/how-to/operations/groups
+[^sec51]: https://docs.arcadedb.com/arcadedb/how-to/operations/ha
+[^sec52]: https://arcadedb.com/pricing.html
+[^sec53]: https://docs.janusgraph.org/operations/server/
+[^sec54]: https://raw.githubusercontent.com/apache/tinkerpop/master/docs/src/reference/gremlin-applications.asciidoc (Gremlin Server "Security" section and configuration table)
+[^sec55]: https://raw.githubusercontent.com/JanusGraph/janusgraph/v1.1.0/janusgraph-dist/src/assembly/static/conf/gremlin-server/gremlin-server.yaml
+[^sec56]: https://docs.aws.amazon.com/neptune/latest/userguide/iam-auth.html
+[^sec57]: https://docs.aws.amazon.com/neptune/latest/userguide/iam-data-access-policies.html
+[^sec58]: https://docs.aws.amazon.com/neptune/latest/userguide/iam-dp-actions.html
+[^sec59]: https://docs.aws.amazon.com/neptune/latest/userguide/security-ssl.html
+[^sec60]: https://docs.aws.amazon.com/neptune/latest/userguide/encrypt.html
+[^sec61]: https://docs.aws.amazon.com/neptune/latest/userguide/auditing.html
+[^sec62]: https://aws.amazon.com/compliance/services-in-scope/SOC/
+[^sec63]: https://aws.amazon.com/compliance/iso-certified/
+[^sec64]: https://aws.amazon.com/compliance/hipaa-eligible-services-reference/
+[^sec65]: https://aws.amazon.com/compliance/services-in-scope/FedRAMP/
+[^sec66]: https://aws.amazon.com/security/post-quantum-cryptography/
+[^sec67]: https://learn.microsoft.com/en-us/azure/cosmos-db/gremlin/security
+[^sec68]: https://learn.microsoft.com/en-us/azure/cosmos-db/gremlin/quickstart-python
+[^sec69]: https://learn.microsoft.com/en-us/azure/cosmos-db/secure-access-to-data
+[^sec70]: https://learn.microsoft.com/en-us/azure/cosmos-db/how-to-setup-rbac
+[^sec71]: https://learn.microsoft.com/en-us/azure/cosmos-db/database-encryption-at-rest
+[^sec72]: https://learn.microsoft.com/en-us/azure/cosmos-db/how-to-setup-customer-managed-keys
+[^sec73]: https://learn.microsoft.com/en-us/azure/cosmos-db/self-serve-minimum-tls-enforcement
+[^sec74]: https://learn.microsoft.com/en-us/azure/cosmos-db/monitor-resource-logs
+[^sec75]: https://learn.microsoft.com/en-us/azure/azure-government/compliance/azure-services-in-fedramp-auditscope
+[^sec76]: https://learn.microsoft.com/en-us/azure/compliance/offerings/offering-soc-2
+[^sec77]: https://docs.stardog.com/operating-stardog/security/security-model
+[^sec78]: https://docs.stardog.com/operating-stardog/security/ldap-integration
+[^sec79]: https://docs.stardog.com/operating-stardog/security/kerberos
+[^sec80]: https://docs.stardog.com/operating-stardog/security/oauth-integration
+[^sec81]: https://docs.stardog.com/operating-stardog/security/named-graph-security
+[^sec82]: https://docs.stardog.com/operating-stardog/security/fine-grained-security
+[^sec83]: https://docs.stardog.com/operating-stardog/security/encryption-in-transit
+[^sec84]: https://www.stardog.com/trust-security-center/compliance/
+[^sec85]: https://www.stardog.com/pricing/
+[^85b]: https://www.stardog.com/legal/stardog-free/
+[^sec86]: https://graphdb.ontotext.com/documentation/11.5/enabling-security.html
+[^sec87]: https://graphdb.ontotext.com/documentation/11.5/access-control.html
+[^sec88]: https://graphdb.ontotext.com/documentation/11.5/licensing.html
+[^sec89]: https://graphdb.ontotext.com/documentation/11.5/fine-grained-access-control.html
+[^sec90]: https://graphdb.ontotext.com/documentation/11.5/encryption.html
+[^sec91]: https://graphdb.ontotext.com/documentation/11.5/security-auditing.html
+[^sec92]: https://trust.graphwise.ai/ (redirect from https://graphwise.ai/trust-center/)
+[^sec93]: https://openjdk.org/jeps/527
+[^sec94]: https://go.dev/doc/go1.24
+[^sec95]: https://openssl-library.org/news/openssl-3.5-notes/
+[^sec97]: ehgraph wiki, Getting-Started (local checkout `~/projects/ehgraph-wiki-sync/Getting-Started.md`; public page https://github.com/noetl/ehgraph/wiki/Getting-Started), read 2026-12-10
+[^sec98]: ehgraph repository `deploy/config.example.toml` (`[auth]`, `[[auth.grants]]`), read 2026-12-10
+[^sec99]: ehgraph wiki, Cypher (Bolt listener and feature table; `~/projects/ehgraph-wiki-sync/Cypher.md`; https://github.com/noetl/ehgraph/wiki/Cypher), read 2026-12-10
+[^sec101]: ehgraph wiki, Operations and Backups (`[backup] auth = "adc"`, Workload Identity; `~/projects/ehgraph-wiki-sync/Operations.md`, `Backups.md`), read 2026-12-10
+[^sec102]: Benchmark harness `~/projects/ehgraph-bench/bench/graph-db-eval/dbs/{neo4j,ehgraph,memgraph,falkordb,nebula,janusgraph,arcadedb}.sh` and `adapters/{cypher_bolt,nebula,janusgraph,arcadedb}.py`, read 2026-12-10
+
+
+Scope note: we benchmarked only single-node containers of Community/free editions (ehgraph, Neo4j Community, Memgraph, FalkorDB, ArcadeDB, NebulaGraph OSS, JanusGraph on BerkeleyDB) on one amd64 and one arm64 host [^ops41]. TigerGraph, GraphDB and Stardog were not benchmarked. Neptune and Cosmos DB are managed-only. Everything in this section about clustering, sharding, cloud services and sizing comes from vendor documentation. None of it was tested by us. "CE" = Community/free edition, "EE" = Enterprise/commercial edition.
+
+### 1.4 Scaling comparison
+
+| Product / edition | Scale-up model | Read scale-out (replicas) | Write scale-out / sharding | Online rebalancing | Documented or reported data sizes |
+|---|---|---|---|---|---|
+| **TigerGraph** CE / EE (TigerGraph DB) / Savanna | Single server in CE [^ops30] | HA replication: EE and Savanna only, not CE [^ops31] | Native distributed auto-partitioning: EE and Savanna only. In CE, "graphs run on a single server" [^ops30] | Cluster expansion, shrink and repartition are documented (EE) [^ops30] | CE capped at "up to 300 GB" of graph plus vector data. EE and Savanna: "Unlimited" [^ops31]. LDBC SNB BI audited at SF10000 (vendor-run, LDBC-audited) [^ops40] |
+| **NebulaGraph** OSS 3.8 / Enterprise | Shared-nothing services (graphd, storaged, metad); scale by adding nodes | Raft replicas per partition (exact replica semantics not verified) | Native hash partitioning in OSS (not verified on a fetched page) | `BALANCE LEADER` is in OSS [^ops2][^ops47]. **`BALANCE DATA` is "Only available for the NebulaGraph Enterprise Edition"** (3.4.3 docs) [^ops1]. The 3.8 OSS docs list only `BALANCE LEADER` [^ops47]. `BALANCE IN ZONE`: not verified | not verified |
+| **Neo4j** Community / Enterprise / Aura | Single instance; page cache sized to the store [^ops6] | Clustering (primaries plus secondaries) is EE only [^ops4] | No native write sharding in CE. Composite databases are EE only and "Not available on Aura" [^ops5]. Infinigraph / property sharding: not verified (docs pages returned 404) | not verified | not verified (no audited LDBC result found [^ops39][^ops40]) |
+| **Memgraph** Community / Enterprise | In-memory, single instance; RAM bounds the graph [^ops14] | CE: replication with manual failover [^ops13]. EE: HA with automatic failover and Raft coordinators [^ops12] | No write sharding (main instance takes all writes [^ops12][^ops13]) | n/a | Vendor formula: about 110 B per node and 140 B per edge, excluding properties and indexes [^ops14] (partially verified, see note) |
+| **FalkorDB** OSS / Cloud | In-memory, Redis module | Master/replica replication for read scaling [^ops18] | Cluster mode spreads *graphs* across shards: "Each graph resides on one shard". A single graph is not sharded [^ops18] | not verified | not verified |
+| **Stardog** (EE) | Single server | HA cluster [^ops35] | "There is no sharding or eventual consistency in Stardog Cluster" [^ops35] | n/a | not verified |
+| **JanusGraph** (Apache 2.0) | Stateless JVM layer on a pluggable store | Through the backend | Through the backend: Cassandra, ScyllaDB, HBase, Bigtable; BerkeleyDB JE is single-machine [^ops27] | Backend-native (Cassandra/Scylla/HBase tooling); not covered by JanusGraph docs | not verified |
+| **ArcadeDB** (Apache 2.0) | Single server | HA "Concepts" and "Setup" pages exist [^ops29]. Leader/replica details: not verified (404) | Sharding: not verified | not verified | not verified |
+| **Azure Cosmos DB for Apache Gremlin** | Managed, serverless/provisioned RU | Built-in (multi-region details not verified) | Automatic partitioning by partition key. 20 GB per logical partition; no limit on the number of logical partitions; up to 10,000 RU/s and 50 GB per physical partition [^ops24][^ops25] | Automatic (service-managed) [^ops25] | Vendor-reported: "graphs with billions of vertices and edges" [^ops26] |
+| **Amazon Neptune** (Database) / Neptune Analytics | Instance class scale-up | "Up to 15 read-replica DB instances" [^ops22] | Single writer; storage auto-grows (no user sharding) | Service-managed storage | Cluster volume up to **128 TiB** [^ops21]. Neptune Analytics keeps "your entire graph in memory" [^ops23] |
+| **GraphDB** Free / EE | Single server | Cluster: "requires a GraphDB Enterprise license" [^ops37] | No sharding (not verified on a fetched page) | n/a | LDBC SNB Interactive audited at SF30 [^ops39] |
+| **ehgraph** 0.1.0 (Apache 2.0 [^ops46]) | Single process; whole graph resident in RAM [^ops43] | None: "There is no replica, no election, and no sharding" [^ops42] | None [^ops42] | n/a | Vendor-reported: about 670–1,660 B per element; 10^6 elements ≈ 1.6 GiB [^ops43] |
+
+Notes:
+- **Memgraph formula:** the per-node and per-edge figures came through a summarised page fetch, not verbatim text. Re-check them before quoting externally.
+- **LDBC:** among the products in scope, only TigerGraph (BI, SF10000) and GraphDB (Interactive, SF30) have audited LDBC SNB results [^ops39][^ops40].
+
+### 1.5 Runtime environments
+
+| Product | Self-managed on-prem | Kubernetes (official) | Managed cloud service (clouds) | CPU architectures | Hardware guidance for ~100M nodes / ~1B edges | Our measured footprint at M, amd64 / arm64 (RSS MiB; disk MiB) [^ops41] |
+|---|---|---|---|---|---|---|
+| TigerGraph | Linux packages/containers (format not verified) | TigerGraph Kubernetes Operator [^ops33] | Savanna: AWS only per its FAQ (the same page also says "AWS, Azure, GCP") [^ops32] | not verified | CE cannot hold it if data exceeds 300 GB [^ops31]. RAM/CPU: not verified | not benchmarked |
+| NebulaGraph | Yes (OSS) | NebulaGraph Operator [^ops34] | not verified (cloud page 404) | Measured amd64 and arm64 [^ops41] | not verified | 320 / 344; 172 / 173 |
+| Neo4j | Yes (CE and EE) | Official Neo4j Helm charts, "the recommended way to run Neo4j on Kubernetes" [^ops9] | AuraDB on AWS, Azure and Google Cloud, "over 60 global regions" [^ops10] | Measured amd64 and arm64 [^ops41] | Page cache ≈ 1.2 × (store plus index size) [^ops6]. Store size for this graph: not verified | 3,824 / 3,804; 900 / 900 |
+| Memgraph | Yes | Official Helm charts (standalone, Lab, HA) [^ops15] | Memgraph Cloud on AWS, 6 regions [^ops16] | Measured amd64 and arm64 [^ops41] | Formula gives ≈ 11 GB (nodes) + 140 GB (edges) ≈ 151 GB RAM **before properties and indexes** [^ops14] | 811 / 754; 141 / 141 |
+| FalkorDB | Yes (Redis module/container) | Bitnami Redis Helm chart with the FalkorDB module; no dedicated chart [^ops19] | FalkorDB Cloud [^ops20]; clouds not verified | Measured amd64 and arm64 [^ops41] | In-memory: RAM ≥ dataset. Per-element sizing not verified | 164 / 484; 0.00 / 0.00 (no snapshot written yet; not a real footprint) |
+| Stardog | Yes (EE) | Old Helm chart archived; replaced by kube-stardog-stack [^ops36] | Stardog Cloud exists; clouds not verified | not verified | not verified | not benchmarked |
+| JanusGraph | Yes (JVM, plus a backend cluster) | not verified | None from the project | Measured amd64 and arm64 (BerkeleyDB backend) [^ops41] | Sized by the backend (Cassandra/Scylla/HBase); not verified | 5,470 / 5,665; 103 / 111 |
+| ArcadeDB | Yes | A Kubernetes install page is listed [^ops29]; page content not verified (404) | not verified | Measured amd64 and arm64 [^ops41] | not verified | 135 / 135; 78.3 / 95.9 |
+| Cosmos DB Gremlin | No (managed only) | n/a | Azure only [^ops26] | n/a | Throughput is RU-based; capacity via partitions [^ops25] | not benchmarked |
+| Amazon Neptune | No (managed only) | n/a | AWS only [^ops22] | n/a | Instance sizing: not verified. Storage up to 128 TiB [^ops21] | not benchmarked |
+| GraphDB | Yes | Official GraphDB Helm chart (12.7.3) [^ops38] | not verified | not verified | not verified | not benchmarked |
+| ehgraph | Container (multi-arch amd64/arm64 index on GHCR) [^ops44] | Plain StatefulSet template, 1 replica, ReadWriteOnce volume; no operator [^ops43] | None | amd64 and arm64 images [^ops44]; measured on both [^ops41] | ≈ 670 B/element bare to ≈ 1,660 B/element with properties, plus about 20% allocator overhead [^ops43]. For 1.1B elements that is ≈ 0.7–1.8 TB RAM on one node before allocator overhead (≈ 0.9–2.2 TB with it). Its design point is ~10^6 elements [^ops41] | 4,080 / 4,129; 297 / 297 |
+
+Notes:
+- The 100M/1B figures are arithmetic on vendor per-element numbers. They are not measurements.
+- Our M dataset is 100,009 nodes and 999,954 edges. Its footprint does not extrapolate linearly to 1B edges.
+
+### 1.6 Operations comparison
+
+| Product | Who operates it (skills) | Operator/automation maturity | Backup/restore and upgrade tooling (edition) | Observability | PaaS / managed options | AWS / Azure / GCP Marketplace | Own team vs outsource |
+|---|---|---|---|---|---|---|---|
+| TigerGraph | SRE plus vendor-specific cluster admin | Official K8s operator [^ops33] | not verified | not verified | Savanna (AWS) [^ops32] | Docs list AWS, Azure and GCP marketplace pages; listings not verified | Outsource (Savanna) unless you have an EE contract and staff |
+| NebulaGraph | SRE, plus Raft/partition knowledge | Official operator [^ops34] | BR is Community in 3.8 [^ops3]. Data rebalance is EE [^ops1] | not verified | not verified | not verified | Own team feasible for OSS single cluster; rebalancing needs EE |
+| Neo4j | DBA/SRE, JVM heap/page-cache tuning [^ops6] | Official Helm [^ops9] | `dump/load` in all editions; online backup/restore and online dump are **EE** [^ops7] | Prometheus endpoint is **EE** [^ops8] | AuraDB (AWS, Azure, GCP) [^ops10] | Linked from Neo4j docs for AWS, Azure and GCP [^ops11]; listing pages not fetched | Own team on CE for small use; Aura or EE for HA |
+| Memgraph | SRE; RAM capacity planning | Official Helm incl. HA [^ops15] | not verified | HTTP metrics are EE [^ops17] | Memgraph Cloud (AWS) [^ops16] | not verified | Own team feasible (single node); HA needs EE |
+| FalkorDB | Redis ops skills | Via Bitnami Redis chart [^ops19] | Redis RDB/AOF (persistence was off by default in our run [^ops41]) | not verified | FalkorDB Cloud [^ops20] | not verified | Own team feasible if Redis skills exist |
+| Stardog | DBA plus vendor support | Helm replaced by kube-stardog-stack [^ops36] | not verified | not verified | Stardog Cloud (clouds not verified) | not verified | Vendor-assisted |
+| JanusGraph | JVM tuning **and** distributed storage (Cassandra/Scylla/HBase) plus index backend ops [^ops27] | No official operator (not verified) | Backend-native (not verified) | Metrics reporters: JMX, Graphite, CSV, Slf4j; no Prometheus reporter listed [^ops28] | None | n/a | Heaviest own-team burden; outsource the backend (managed Cassandra/Bigtable) |
+| ArcadeDB | JVM tuning | not verified | not verified | not verified | not verified | not verified | Own team feasible for single node |
+| Cosmos DB Gremlin | Cloud engineer (RU and partition-key design) [^ops24] | Fully managed | Service-managed (details not verified) | Azure Monitor (not verified) | Native Azure service | n/a (first-party) | Outsourced by design |
+| Amazon Neptune | Cloud engineer | Fully managed | Service-managed (details not verified) | CloudWatch (not verified) | Native AWS service | n/a (first-party) | Outsourced by design |
+| GraphDB | DBA; RDF skills | Official Helm [^ops38] | not verified | not verified | not verified | not verified | Vendor-assisted for EE cluster [^ops37] |
+| ehgraph | Own team (Rust/K8s); single node | StatefulSet template plus NoETL lifecycle playbooks (deploy, backup, restore, status) [^ops43] | `ehgraph backup` / admin API to filesystem or GCS prefix; restore Job [^ops42][^ops43][^ops45]. Upgrade tooling: not verified | Prometheus `/metrics` incl. backup lag [^ops43] | None | None | Own team only (no vendor) |
+
+**Recommendations on operating model:**
+- **HA, backup and metrics often need Enterprise.** Neo4j (online backup, Prometheus, clustering) [^ops4][^ops7][^ops8], Memgraph (HA, metrics) [^ops12][^ops17], NebulaGraph (data rebalance) [^ops1] and GraphDB (cluster) [^ops37] reserve these for paid editions. Budget an EE subscription, or a managed service, for any production HA requirement.
+- **Graphs that fit one machine's RAM:** run a single self-managed node with the free edition and scheduled offline backups. This is a small own-team workload (Neo4j CE, Memgraph, FalkorDB, ArcadeDB, ehgraph).
+- **About 1B edges or more with write scale-out:** only TigerGraph EE/Savanna [^ops30], NebulaGraph (partitioning not verified on a fetched page; data rebalance is EE [^ops1]), JanusGraph on a distributed backend [^ops27], and Cosmos DB [^ops25] document native partitioning. Of these, JanusGraph carries the highest own-team burden. Neptune scales reads to 15 replicas and storage to 128 TiB with a single writer [^ops21][^ops22].
+- **Default to managed** (AuraDB, Savanna, Memgraph Cloud, Neptune, Cosmos DB) unless the team already runs JVM and distributed-storage operations. The cloud coverage differs: AuraDB runs on all three clouds; Memgraph Cloud on AWS only; Savanna on AWS per its FAQ, although the same page also names Azure and GCP (not verified) [^ops10][^ops16][^ops32].
+- **ehgraph is single-node and RAM-resident with no replication** [^ops42]. Its K8s/playbook tooling and Prometheus metrics suit an own-team, small-graph deployment. It is not a scale-out option today.
+- **Before committing, confirm every marketplace listing and every "not verified" cell above** with the vendor.
+
+#### Sources for 1.4–1.6
+
+[^ops1]: NebulaGraph 3.4.3, Load balance — https://docs.nebula-graph.io/3.4.3/8.service-tuning/load-balance/ (accessed 2026-12-10)
+[^ops2]: NebulaGraph 3.8.0, Load balance — https://docs.nebula-graph.io/3.8.0/8.service-tuning/load-balance/ (accessed 2026-12-10)
+[^ops3]: NebulaGraph 3.8.0, What is BR Community — https://docs.nebula-graph.io/3.8.0/backup-and-restore/nebula-br/1.what-is-br/ (accessed 2026-12-10)
+[^ops4]: Neo4j Operations Manual, Clustering introduction — https://neo4j.com/docs/operations-manual/current/clustering/introduction/ (accessed 2026-12-10)
+[^ops5]: Neo4j Operations Manual, Composite databases — https://neo4j.com/docs/operations-manual/current/database-administration/composite-databases/ (accessed 2026-12-10)
+[^ops6]: Neo4j Operations Manual, Memory configuration — https://neo4j.com/docs/operations-manual/current/performance/memory-configuration/ (accessed 2026-12-10)
+[^ops7]: Neo4j Operations Manual, Backup planning — https://neo4j.com/docs/operations-manual/current/backup-restore/planning/ (accessed 2026-12-10)
+[^ops8]: Neo4j Operations Manual, Expose metrics — https://neo4j.com/docs/operations-manual/current/monitoring/metrics/expose/ (accessed 2026-12-10)
+[^ops9]: Neo4j Operations Manual, Kubernetes — https://neo4j.com/docs/operations-manual/current/kubernetes/ (accessed 2026-12-10)
+[^ops10]: Neo4j AuraDB — https://neo4j.com/cloud/platform/aura-graph-database/ (accessed 2026-12-10)
+[^ops11]: Neo4j Operations Manual, Cloud deployments — https://neo4j.com/docs/operations-manual/current/cloud-deployments/ (accessed 2026-12-10)
+[^ops12]: Memgraph, High availability — https://memgraph.com/docs/clustering/high-availability (accessed 2026-12-10)
+[^ops13]: Memgraph, Replication — https://memgraph.com/docs/database-management/clustering/replication (accessed 2026-12-10)
+[^ops14]: Memgraph, Storage memory usage — https://memgraph.com/docs/fundamentals/storage-memory-usage (accessed 2026-12-10)
+[^ops15]: Memgraph Helm charts — https://github.com/memgraph/helm-charts (accessed 2026-12-10)
+[^ops16]: Memgraph Cloud — https://memgraph.com/docs/memgraph-cloud (accessed 2026-12-10)
+[^ops17]: Memgraph, Monitoring — https://memgraph.com/docs/database-management/monitoring (accessed 2026-12-10)
+[^ops18]: FalkorDB, Operations — https://docs.falkordb.com/operations/ (accessed 2026-12-10)
+[^ops19]: FalkorDB, Kubernetes support — https://docs.falkordb.com/operations/k8s-support.html (accessed 2026-12-10)
+[^ops20]: FalkorDB home page — https://www.falkordb.com/ (accessed 2026-12-10)
+[^ops21]: Amazon Neptune, Limits — https://docs.aws.amazon.com/neptune/latest/userguide/limits.html (accessed 2026-12-10)
+[^ops22]: Amazon Neptune, DB clusters overview — https://docs.aws.amazon.com/neptune/latest/userguide/feature-overview-db-clusters.html (accessed 2026-12-10)
+[^ops23]: Neptune Analytics, What is — https://docs.aws.amazon.com/neptune-analytics/latest/userguide/what-is-neptune-analytics.html (accessed 2026-12-10)
+[^ops24]: Azure Cosmos DB for Apache Gremlin, Partitioning — https://learn.microsoft.com/en-us/azure/cosmos-db/gremlin/partitioning (accessed 2026-12-10)
+[^ops25]: Azure Cosmos DB, Partitioning overview — https://learn.microsoft.com/en-us/azure/cosmos-db/partitioning-overview (accessed 2026-12-10)
+[^ops26]: Azure Cosmos DB for Apache Gremlin, Introduction — https://learn.microsoft.com/en-us/azure/cosmos-db/gremlin/introduction (accessed 2026-12-10)
+[^ops27]: JanusGraph, Storage backends — https://docs.janusgraph.org/storage-backend/ (accessed 2026-12-10)
+[^ops28]: JanusGraph, Monitoring — https://docs.janusgraph.org/operations/monitoring/ (accessed 2026-12-10)
+[^ops29]: ArcadeDB documentation home — https://docs.arcadedb.com/ (accessed 2026-12-10)
+[^ops30]: TigerGraph, Cluster and HA management — https://www.tigergraph.com/docs/tigergraph-server/current/cluster-and-ha-management/ (accessed 2026-12-10)
+[^ops31]: TigerGraph, Comparison of editions — https://www.tigergraph.com/docs/tigergraph-server/current/intro/comparison-of-editions (accessed 2026-12-10)
+[^ops32]: TigerGraph Savanna — https://www.tigergraph.com/savanna/ (accessed 2026-12-10)
+[^ops33]: TigerGraph, Kubernetes — https://www.tigergraph.com/docs/tigergraph-server/current/kubernetes/ (accessed 2026-12-10)
+[^ops34]: NebulaGraph Operator — https://github.com/vesoft-inc/nebula-operator (accessed 2026-12-10)
+[^ops35]: Stardog, High Availability Cluster — https://docs.stardog.com/high-availability-cluster/ (accessed 2026-12-10)
+[^ops36]: Stardog Helm charts (archived) — https://github.com/stardog-union/helm-charts (accessed 2026-12-10)
+[^ops37]: GraphDB 11.0, Cluster basics — https://graphdb.ontotext.com/documentation/11.0/cluster-basics.html (accessed 2026-12-10)
+[^ops38]: GraphDB Helm chart — https://github.com/Ontotext-AD/graphdb-helm (accessed 2026-12-10)
+[^ops39]: LDBC SNB Interactive audited results — https://ldbcouncil.org/benchmarks/snb/interactive/ (accessed 2026-12-10)
+[^ops40]: LDBC SNB BI audited results — https://ldbcouncil.org/benchmarks/snb/bi/ (accessed 2026-12-10)
+[^ops41]: Our benchmark report, report-v1.md, Sections 1, 2.3, 3.1 and 3.3 (local file, accessed 2026-12-10)
+[^ops42]: ehgraph wiki, Architecture.md (~/projects/ehgraph-wiki-sync, accessed 2026-12-10)
+[^ops43]: ehgraph wiki, Operations.md (~/projects/ehgraph-wiki-sync, accessed 2026-12-10)
+[^ops44]: ehgraph wiki, Images-and-Registry.md (~/projects/ehgraph-wiki-sync, accessed 2026-12-10)
+[^ops45]: ehgraph wiki, Backups.md (~/projects/ehgraph-wiki-sync, accessed 2026-12-10)
+[^ops46]: ehgraph LICENSE, Apache License 2.0 (~/projects/ehgraph-bench/LICENSE, accessed 2026-12-10)
+[^ops47]: NebulaGraph 3.8.0, Job statements — https://docs.nebula-graph.io/3.8.0/3.ngql-guide/4.job-statements/ (accessed 2026-12-10)
+
+
+### 1.7 Illustrative 3-year TCO
+
+> **ILLUSTRATIVE — NOT A QUOTE.** These figures are list prices fetched on 2026-12-10, multiplied by the stated assumptions. Real costs depend on workload sizing, negotiated discounts, reserved or committed-use pricing and support tiers. Every "by quote" licence has to be priced by the vendor. None of these numbers come from our benchmark, which tested only single-node Community/free editions, and no TigerGraph benchmark figures are used.
+
+#### Reference deployments
+
+| Ref | Graph | Raw size | Topology | Region | Availability target |
+|---|---|---|---|---|---|
+| **R1** Small HA production | ~50M nodes / 500M edges | ~200 GB | 3-node HA cluster or managed equivalent | 1 region (AWS us-east-1 / Azure East US) | 99.9% |
+| **R2** Large | ~1B edges | ~1–2 TB (1.5 TB used below) | Horizontal scale or large single nodes, HA | 1 region | 99.95% |
+
+#### Assumptions (all are parameters, none are sourced facts)
+
+| # | Assumption | Value |
+|---|---|---|
+| A1 | Hours | 730 h/month, 8,760 h/year, 36 months |
+| A2 | Pricing basis | On-demand / pay-as-you-go list prices. No reserved instances, savings plans, committed-use or EDP discounts. No tax. |
+| A3 | Egress / data transfer / cross-AZ traffic | Excluded |
+| A4 | Stored size including indexes and overhead | 1.5 × raw: R1 = 300 GB, R2 = 2,250 GB |
+| A5 | Backup / snapshot storage | Neptune: 1 × stored size. Self-managed: 400 GB (R1) / 3,000 GB (R2) of EBS snapshots. Cosmos DB: default periodic backup assumed included (not verified) |
+| A6 | Neptune Standard I/O rate (averaged over the year) | R1 2,000 I/O/s; R2 10,000 I/O/s |
+| A7 | Cosmos DB provisioned throughput (standard, single-region write, manual) | R1 20,000 RU/s; R2 100,000 RU/s. Whether this is enough for graph traversals is not verified |
+| A8 | Neo4j AuraDB Business Critical instance memory | R1 256 GB; R2 1,024 GB. The per-GB unit is read as instance memory GB (not verified) |
+| A9 | Self-managed VM profiles | **S1** = 3 × r7i.4xlarge + 3 × 500 GB gp3. **S2a** (sharded: NebulaGraph, JanusGraph+Cassandra) = 6 × r7i.8xlarge + 6 × 1,200 GB gp3. **S2b** (full copy per node: ArcadeDB, Neo4j EE, Stardog, GraphDB) = 3 × r7i.16xlarge + 3 × 3,000 GB gp3. gp3 runs at baseline with no extra IOPS or throughput purchased. |
+| A10 | Ops staffing (**ASSUMPTION, not sourced**) | Loaded cost $200,000 per SRE FTE per year. Self-managed: 0.5 FTE (R1) and 1.0 FTE (R2). Managed services: 0.1 FTE (R1) and 0.2 FTE (R2). |
+| A11 | Co-location | Control and query services (e.g. NebulaGraph metad/graphd, Cassandra for JanusGraph) run on the same VMs. No load balancer, monitoring or bastion costs. |
+
+#### Unit list prices used
+
+| Item | Price | Region | Source (page date) |
+|---|---|---|---|
+| EC2 r7i.4xlarge / r7i.8xlarge / r7i.16xlarge (Linux, on-demand) | $1.0584 / $2.1168 / $4.2336 per hour (128 / 256 / 512 GiB) | us-east-1 | [^tco1] (published 2026-12-11T02:49Z) |
+| EC2 r7g.4xlarge (Graviton alternative) | $0.8568 per hour | us-east-1 | [^tco1] |
+| EBS gp3 storage / EBS snapshot | $0.08 / $0.05 per GB-month | us-east-1 | [^tco2] (published 2026-12-11) |
+| Neptune Standard db.r8g.4xlarge / db.r8g.16xlarge | $2.208 / $8.832 per hour | us-east-1 | [^tco3] (published 2026-11-27) |
+| Neptune I/O-Optimized db.r8g.4xlarge / db.r8g.16xlarge | $2.9808 / $11.9232 per hour | us-east-1 | [^tco3] |
+| Neptune storage: Standard / I/O-Optimized | $0.10 / $0.225 per GB-month | us-east-1 | [^tco3] |
+| Neptune I/O (Standard) | $0.20 per million requests ($0.0000002 each) | us-east-1 | [^tco3] |
+| Neptune backup (snapshot) storage | $0.021 per GB-month | us-east-1 | [^tco3] |
+| Cosmos DB provisioned throughput (standard) | $0.008 per 100 RU/s per hour | East US | [^tco4] (meter effective 2016-04-01) |
+| Cosmos DB transactional storage | $0.25 per GB-month | East US | [^tco4] |
+| Neo4j AuraDB Professional / Business Critical | $0.09 / $0.20 per GB-hour ($65 / $146 per GB-month). Storage, I/O, backup and data transfer are included. | Region not stated | [^tco5][^tco6] |
+| TigerGraph Savanna Standard / Business Critical | $45 / $126 per GB-month, "US/Tier 1" | US / Tier 1 | [^tco9] |
+| ArcadeDB support, Gold | $599 per server per month | n/a | [^tco13] |
+
+#### R1 — Small HA production (~200 GB raw), per year and 3-year
+
+| Option | Infra/service per year (arithmetic) | Licence per year | Ops staffing per year (A10) | 3-year total |
+|---|---|---|---|---|
+| Amazon Neptune Standard, 3 × db.r8g.4xlarge (1 writer + 2 replicas) | $71,076: instances 3 × 2.208 × 8,760 = 58,026 + storage 300 × 0.10 × 12 = 360 + I/O 2,000/s × 31.536M s / 1M × 0.20 = 12,614 + backup 300 × 0.021 × 12 = 76 [^tco3] | Included | 0.1 FTE = $20,000 | **$273,229** |
+| Amazon Neptune I/O-Optimized, 3 × db.r8g.4xlarge | $79,221: 3 × 2.9808 × 8,760 = 78,335 + 300 × 0.225 × 12 = 810 + backup 76 [^tco3] | Included | $20,000 | **$297,663** |
+| Azure Cosmos DB for Apache Gremlin, 20,000 RU/s | $14,916: 200 × 0.008 × 8,760 = 14,016 + 300 × 0.25 × 12 = 900 [^tco4]. Availability-zone or multi-region surcharges not modelled. | Included | $20,000 | **$104,748** (RU/s adequacy not verified) |
+| Neo4j AuraDB Business Critical, 256 GB | $448,512: 256 × 0.20 × 8,760 [^tco5] (= 256 × 146 × 12 [^tco6]). Multi-zone, 99.95% SLA. | Included | $20,000 | **$1,405,536** |
+| Neo4j AuraDB Professional | Does not meet R1: single-zone, no SLA, maximum 128 GB memory [^tco6] | — | — | n/a |
+| TigerGraph Savanna Standard, 200 GB | $108,000: 200 × 45 × 12 [^tco9]. Whether the GB basis is data or provisioned size, and whether HA is included, are not verified. | Included | $20,000 | **$384,000** |
+| Self-managed OSS on S1: NebulaGraph CE, JanusGraph, ArcadeDB, FalkorDB (Sentinel), Memgraph CE (no automatic failover in CE [^tco14]) | $29,495: 3 × 1.0584 × 8,760 = 27,815 + gp3 1,500 × 0.08 × 12 = 1,440 + snapshots 400 × 0.05 × 12 = 240 [^tco1][^tco2] | $0 | 0.5 FTE = $100,000 | **$388,484** (r7g variant: infra $24,197/yr → $372,590) |
+| ArcadeDB on S1 + Gold support | $29,495 (as above) | $21,564 support: 3 × 599 × 12 [^tco13] | $100,000 | **$453,176** |
+| Neo4j EE (self-managed) on S1 | $29,495 | By quote [^tco5] | $100,000 | **By quote + $388,484** |
+| Memgraph Enterprise on S1 | $29,495 | By quote ("price scales with memory capacity") [^tco7] | $100,000 | **By quote + $388,484** |
+| NebulaGraph Enterprise on S1 | $29,495 | By quote [^tco8] | $100,000 | **By quote + $388,484** |
+| TigerGraph Enterprise (self-managed) on S1 | $29,495 | By quote [^tco9] | $100,000 | **By quote + $388,484** |
+| Stardog Enterprise on S1 | $29,495 | By quote [^tco10] | $100,000 | **By quote + $388,484** |
+| GraphDB Enterprise on S1 | $29,495 | By quote [^tco11] | $100,000 | **By quote + $388,484** |
+
+#### R2 — Large (~1B edges, 1.5 TB raw, 2,250 GB stored), per year and 3-year
+
+| Option | Infra/service per year (arithmetic) | Licence per year | Ops staffing per year (A10) | 3-year total |
+|---|---|---|---|---|
+| Amazon Neptune Standard, 3 × db.r8g.16xlarge (single writer; scales reads only) | $298,444: 3 × 8.832 × 8,760 = 232,105 + 2,250 × 0.10 × 12 = 2,700 + I/O 10,000/s → 315,360M × 0.20 = 63,072 + backup 2,250 × 0.021 × 12 = 567 [^tco3] | Included | 0.2 FTE = $40,000 | **$1,015,332** |
+| Amazon Neptune I/O-Optimized, 3 × db.r8g.16xlarge | $319,984: 3 × 11.9232 × 8,760 = 313,342 + 2,250 × 0.225 × 12 = 6,075 + 567 [^tco3] | Included | $40,000 | **$1,079,951** |
+| Azure Cosmos DB for Apache Gremlin, 100,000 RU/s | $76,830: 1,000 × 0.008 × 8,760 = 70,080 + 2,250 × 0.25 × 12 = 6,750 [^tco4] | Included | $40,000 | **$350,490** (RU/s adequacy not verified) |
+| Neo4j AuraDB Business Critical, 1,024 GB (maximum 2 TB memory on AWS/GCP, 5 TB storage [^tco6]) | $1,794,048: 1,024 × 0.20 × 8,760 [^tco5] | Included | $40,000 | **$5,502,144** |
+| TigerGraph Savanna Standard, 1,500 GB | $810,000: 1,500 × 45 × 12 [^tco9] (GB basis not verified) | Included | $40,000 | **$2,550,000** (Business Critical at $126: $6,924,000) |
+| Self-managed sharded OSS on S2a: NebulaGraph CE, JanusGraph + Cassandra | $119,971: 6 × 2.1168 × 8,760 = 111,259 + gp3 7,200 × 0.08 × 12 = 6,912 + snapshots 3,000 × 0.05 × 12 = 1,800 [^tco1][^tco2] | $0 | 1.0 FTE = $200,000 | **$959,913** |
+| ArcadeDB on S2b (full copy per node, Raft HA [^tco14]) | $121,699: 3 × 4.2336 × 8,760 = 111,259 + 9,000 × 0.08 × 12 = 8,640 + 1,800 | $0 ($21,564/yr with Gold support [^tco13]) | $200,000 | **$965,097** ($1,029,789 with Gold) |
+| Memgraph CE / FalkorDB (in-memory) | Not costed. RAM must hold the 1.5–2 TB dataset, which is more than r7i.16xlarge (512 GiB) provides. A suitable instance price is not verified. | $0 | $200,000 | not verified |
+| Neo4j EE on S2b | $121,699 | By quote [^tco5] | $200,000 | **By quote + $965,097** |
+| TigerGraph Enterprise on S2a | $119,971 | By quote [^tco9] | $200,000 | **By quote + $959,913** |
+| NebulaGraph Enterprise on S2a | $119,971 | By quote [^tco8] | $200,000 | **By quote + $959,913** |
+| Memgraph Enterprise | Infra not costed (see in-memory row) | By quote [^tco7] | $200,000 | **By quote + infra (not verified) + $600,000** |
+| Stardog Enterprise on S2b | $121,699 | By quote [^tco10] | $200,000 | **By quote + $965,097** |
+| GraphDB Enterprise on S2b | $121,699 | By quote [^tco11] | $200,000 | **By quote + $965,097** |
+
+#### Notes
+
+- **Staffing drives self-managed TCO.** At A10, staffing is 77% of the S1 3-year total ($300,000 of $388,484). Halving the FTE assumption changes the ranking against the managed services.
+- **Community editions and HA.** Neo4j, Memgraph (automatic failover), GraphDB and Stardog put HA in paid editions. ArcadeDB and JanusGraph provide HA under Apache 2.0 [^tco14]. A $0-licence row therefore meets the R1/R2 HA requirement only for engines that ship free HA.
+- **Published list prices.** Among the commercial products, only the managed tiers publish prices: Neo4j AuraDB [^tco5], TigerGraph Savanna [^tco9] and FalkorDB Cloud ("from $350/8GB/month" Pro, Enterprise "tailored") [^tco12]. FalkorDB Cloud is not extrapolated to R1/R2 because linear scaling is not verified. Every self-managed enterprise licence is by quote [^tco5][^tco7][^tco8][^tco9][^tco10][^tco11].
+- **SLAs.** Whether the Neptune or Cosmos DB configurations above meet 99.9% / 99.95% is not verified; their SLA pages were not fetched. Only AuraDB Business Critical's 99.95% was confirmed [^tco6].
+- **ehgraph** is not costed. It is single-node with no HA [^tco14], so it does not meet R1/R2.
+
+#### Sources for 1.7
+
+[^tco1]: AWS EC2 on-demand price list (Linux, US East N. Virginia), JSON behind the EC2 pricing page: https://b0.p.awsstatic.com/pricing/2.0/meteredUnitMaps/ec2/USD/current/ec2-ondemand-without-sec-sel/US%20East%20(N.%20Virginia)/Linux/index.json
+[^tco2]: AWS EBS price list JSON: https://b0.p.awsstatic.com/pricing/2.0/meteredUnitMaps/ec2/USD/current/ebs.json
+[^tco3]: Amazon Neptune price list JSON (behind https://aws.amazon.com/neptune/pricing/): https://b0.p.awsstatic.com/pricing/2.0/meteredUnitMaps/neptune/USD/current/neptune.json
+[^tco4]: Azure Retail Prices API, Azure Cosmos DB, eastus, Consumption: https://prices.azure.com/api/retail/prices?$filter=serviceName eq 'Azure Cosmos DB' and armRegionName eq 'eastus' and priceType eq 'Consumption'
+[^tco5]: Neo4j pricing: https://neo4j.com/pricing/
+[^tco6]: Neo4j AuraDB product page: https://neo4j.com/cloud/platform/aura-graph-database/
+[^tco7]: Memgraph pricing: https://memgraph.com/pricing
+[^tco8]: NebulaGraph pricing: https://www.nebula-graph.io/pricing
+[^tco9]: TigerGraph pricing: https://www.tigergraph.com/pricing/
+[^tco10]: Stardog pricing: https://www.stardog.com/pricing/
+[^tco11]: GraphDB editions (redirected from ontotext.com): https://graphwise.ai/components/graphdb/
+[^tco12]: FalkorDB pricing: https://www.falkordb.com/pricing/
+[^tco13]: ArcadeDB pricing / support: https://arcadedb.com/pricing.html
+[^tco14]: report-v1.md in this directory (HA and edition rows, with its own cited sources)
+
+
+### 1.8 Overall findings, recommendations and headline measured results
 
 **Bottom line.** No single graph database is "best" across all workloads. The candidates divide into clear groups:
 
@@ -27,7 +757,7 @@ The right choice depends on four things:
 - the hosting model (self-hosted or managed, and which cloud);
 - which edition the customer is prepared to license. HA, RBAC, online backup and metrics are paid features for most vendors.
 
-### Key recommendations
+#### Key recommendations
 
 1. **Select by workload, then validate with the customer's own data.** Shortlist two or three engines per use case (Section 7.2) and run a proof of concept on real data and real queries before committing. Published benchmarks for nearly every product here are vendor-published, use differing datasets and versions, and are not comparable across vendors. The exception is TigerGraph's LDBC-audited SNB BI results [8], summarised in Section 5.1.1 as published audited results that we did not measure.
 
@@ -67,7 +797,7 @@ The right choice depends on four things:
    - its Bolt path adds about 40 ms per request because TCP_NODELAY is not set (tracked in noetl/ehgraph#33 [235]);
    - single Cypher writes are currently much slower than the `graph.upsert` tool endpoint.
 
-### Headline measured results
+#### Headline measured results
 
 **Measured set:** ehgraph (HTTP tools/Cypher endpoint, with Bolt reported separately), Neo4j Community, Memgraph (MAGE), FalkorDB, ArcadeDB, NebulaGraph and JanusGraph. All ran single-node in containers on amd64 and arm64 hosts (Section 2.3).
 
@@ -128,6 +858,16 @@ At the smaller S dataset (10,009 nodes, 99,954 edges), same layout (amd64 / arm6
 ---
 
 ## 2. Scope and method
+
+### 2.0 Independence disclosure
+
+The benchmark harness lives in, and was written by, the ehgraph project (https://github.com/noetl/ehgraph, directory `bench/graph-db-eval`) [236][210]. ehgraph is also one of the measured candidates, so Section 3 is in effect an **ehgraph-project benchmark**, not an independent third-party test. Mitigations:
+
+- **Open harness.** The adapters, queries, container definitions and run scripts are public and can be inspected (Appendix A) [236].
+- **Per-operation correctness checks.** Every engine's answers are checked for exact counts, id sets, path lengths and PageRank scores (Section 3.4).
+- **Published raw summaries.** Per-run JSON files with queries, image digests, versions, host details, limits and percentiles are published (Appendix A) [236].
+- **Community/free editions with default settings** for every engine, apart from the documented changes the benchmark needed (Section 3.1).
+- **Invitation to rerun.** We invite the customer to rerun or extend the benchmark, ideally with its own data and queries, on its own hardware.
 
 ### 2.1 Candidates
 
@@ -236,11 +976,26 @@ Before running anything, we read the licence that governs each free or Community
 - Vendor-published performance figures are labelled **vendor-published**.
 - Anything we could not confirm is marked **not verified**.
 
+### 2.6 Not covered — consider
+
+The following graph products were **not evaluated** (no desk research, no measurement). They may be worth a look depending on the customer's platform:
+
+| Product | What it is (per the vendor/project page) | Status |
+|---|---|---|
+| Microsoft Fabric Graph | Graph service in Microsoft Fabric that models and analyses relationships in data kept in OneLake, queried with GQL [246] | not evaluated |
+| Google Spanner Graph | Graph capability of Spanner with an ISO GQL interface that maps existing tables to property graphs without data migration [247] | not evaluated |
+| Apache AGE | PostgreSQL extension adding graph database functionality to an existing relational database [248] | not evaluated |
+| Dgraph | Open-source, distributed, horizontally scalable graph database [249] | not evaluated |
+| Aerospike Graph | Distributed graph database built on Apache TinkerPop, queried with Gremlin [250] | not evaluated |
+| PuppyGraph | Graph query engine (not a database) running openCypher and Gremlin over existing tables in place, without ETL [251] | not evaluated |
+
 ---
 
 ## 3. Measured results
 
 This section reports our own benchmark runs. Every number comes from the per-run result files produced by the benchmark harness [236]. TigerGraph's published, audited LDBC results are a separate thing: they are in Section 5.1.1, were not measured by us, and are not comparable with anything in this section.
+
+**When the measurements ran.** All runs took place on 2026-12-09 from 22:13 to 23:03 PST (2026-12-10 06:13–07:03 UTC). The result folder is named by the local date, `results-2026-12-09` [236]; dates elsewhere in this report that refer to 10 December 2026 use UTC.
 
 ### 3.1 Test environment and method
 
@@ -315,13 +1070,13 @@ The ehgraph image is multi-architecture, so its platform-specific digest differs
 > **Sync every commit by default:**
 >
 > - **ehgraph.** A write is acknowledged only after its log frame is fsynced and the head pointer is published [211][236].
-> - **Neo4j.** The harness README records that Neo4j flushes the transaction log on commit [236]. Neo4j's documentation states that the database "uses a write-ahead transaction log to ensure durability" and "can always recover the results of a committed transaction" [243]. We did not find explicit fsync wording in Neo4j's operations manual.
+> - **Neo4j.** The harness README records that Neo4j flushes the transaction log on commit [236]. Neo4j's documentation states that the database "uses a write-ahead transaction log to ensure durability" and "can always recover the results of a committed transaction" [237]. We did not find explicit fsync wording in Neo4j's operations manual.
 >
 > **Do not sync every write by default:**
 >
-> - **Memgraph.** The write-ahead log is enabled by default [238]. However, `--storage-wal-file-flush-every-n-tx` defaults to 100000: "Issue a 'fsync' call after this amount of transactions are written to the WAL file. Set to 1 for fully synchronous operation" [237].
-> - **FalkorDB.** FalkorDB runs inside Redis. Redis's shipped configuration has `appendonly no`, with point-in-time RDB snapshots saved on a time-and-change-count schedule [239][240]. Even with AOF turned on, the default `appendfsync` policy is `everysec`, not every write [239][96]. FalkorDB's Docker documentation does not state a different default for its image [244]. The harness used the image's defaults [236].
-> - **NebulaGraph 3.8.0.** In the v3.8.0 source, `wal_sync` ("Whether fsync needs to be called every write") and `rocksdb_wal_sync` both default to `false` [241][242]. These flags are not in the 3.8.0 configuration documentation.
+> - **Memgraph.** The write-ahead log is enabled by default [238]. However, `--storage-wal-file-flush-every-n-tx` defaults to 100000: "Issue a 'fsync' call after this amount of transactions are written to the WAL file. Set to 1 for fully synchronous operation" [239].
+> - **FalkorDB.** FalkorDB runs inside Redis. Redis's shipped configuration has `appendonly no`, with point-in-time RDB snapshots saved on a time-and-change-count schedule [240][241]. Even with AOF turned on, the default `appendfsync` policy is `everysec`, not every write [240][96]. FalkorDB's Docker documentation does not state a different default for its image [242]. The harness used the image's defaults [236].
+> - **NebulaGraph 3.8.0.** In the v3.8.0 source, `wal_sync` ("Whether fsync needs to be called every write") and `rocksdb_wal_sync` both default to `false` [243][244]. These flags are not in the 3.8.0 configuration documentation.
 >
 > **Not verified:** ArcadeDB and JanusGraph (BerkeleyDB JE) also ran with their defaults, which we did not check [236].
 >
@@ -655,6 +1410,25 @@ ehgraph's optional Bolt listener was measured at size S on both hosts, using the
 - **ehgraph over Bolt** was measured separately. It is impaired by noetl/ehgraph#33 [235], and its shortest-path workload was incomplete (8 errors per host).
 - **One run per configuration.** Run-to-run variance was not measured. Treat small differences as ties.
 
+### 3.11 Limitations and next steps
+
+**Limitations.**
+
+- **Single node only.** No cluster, replication or HA failover was tested.
+- **Durability not normalised.** ehgraph and Neo4j fsync on every commit by default; Memgraph, FalkorDB and NebulaGraph do not (Section 3.3). Write results compare different guarantees.
+- **Some engine versions are older than the latest.** NebulaGraph 3.8.0 dates from May 2024; it is still the release marked "Latest" on the project's GitHub releases page [245]. Versions used for the others: Neo4j CE 5.26.35, Memgraph 3.9.0, FalkorDB 4.22.6, ArcadeDB 26.12.1, JanusGraph 1.2.0, ehgraph 0.1.0 (image `e709836`) (Section 3.2). Whether these are the latest releases was **not verified**.
+- **32-client results are client-bound for the fastest engines** (Sections 3.7 and 3.10).
+- **One run per configuration.** No repeat runs and no confidence intervals.
+- **Unexplained arm64 FalkorDB anomaly.** At M, FalkorDB's shortest-path median was lower on arm64 than on amd64 (7.38 against 28.2 ms), and its RSS after load was higher on arm64 (484 against 164 MiB). We have no explanation for either.
+- **No TLS or authentication.** All benchmarks ran without TLS and without authentication.
+
+**Next steps.**
+
+1. Proof of concept on the customer's own workload and data.
+2. Cluster and HA tests (replication, failover, read scaling) for the shortlisted engines.
+3. Durability-normalised write tests (sync every commit on every engine, then the production setting).
+4. Repeated runs with confidence intervals.
+
 ---
 
 ## 4. Comparison matrix
@@ -666,7 +1440,7 @@ Key: **EE** = Enterprise/commercial edition, **CE** = Community/free edition, **
 | **TigerGraph** | Property graph; GSQL, openCypher, GQL-style pattern matching; native vector type [1][3] | Native MPP, distributed (GPE/GSE, C++) [5] | Hash partitioning across nodes; can expand, shrink and repartition [6][7] | Replication factor; HA failover typically within 30 s; cross-region replication to a read-only DR cluster. All EE only [11][14][3] | Proprietary. CE free for internal use up to 300 GB, single server per editions page [10][3]; EE commercial | TigerGraph Savanna (AWS) [20] | Official Operator (Helm or kubectl plugin) [19] |
 | **NebulaGraph** | Property graph; nGQL (partly openCypher-compatible) in OSS; ISO GQL in EE 5.x [28][29] | Distributed; graphd / metad / storaged; RocksDB storage [31][32] | Static hash on vertex ID; partition count fixed at space creation [32][33] | Multi-group Raft per partition; automatic leader election [32] | Apache 2.0 (OSS 3.x) [42]; EE 5.x commercial | NebulaGraph Cloud (AWS) [44] | NebulaGraph Operator (Apache 2.0) [40] |
 | **Neo4j** | Labeled property graph; Cypher 25, broad GQL conformance; vector index [47][65] | Single instance (CE); Raft clusters with primaries and secondaries (EE) [48][50] | Composite databases (EE) [51]; property sharding via separately licensed Infinigraph [52] | Raft primaries, async secondaries (up to 20) [50] | GPLv3 (CE), commercial (EE) [55] | AuraDB (AWS, Azure, Google Cloud) [55] | Official Helm charts [61] |
-| **Memgraph** | Property graph; openCypher dialect; MAGE algorithms [71][72] | In-memory C++; experimental on-disk mode [73] | None documented [74] | MAIN/REPLICA replication in CE; Raft coordinators with automatic failover in EE [74][78][79] | BSL 1.1 (CE; becomes Apache 2.0 on 2030-09-12); commercial EE [85] | Memgraph Cloud (AWS) [87] | Helm charts; Operator (work in progress) [83][79] |
+| **Memgraph** | Property graph; openCypher dialect; MAGE algorithms [71][72] | In-memory C++; experimental on-disk mode [73] | None documented [74] | MAIN/REPLICA replication in CE; Raft coordinators with automatic failover in EE [74][78][79] | BSL 1.1 (CE; becomes Apache 2.0 on a 2030 change date (exact day not verified)); commercial EE [85] | Memgraph Cloud (AWS) [87] | Helm charts; Operator (work in progress) [83][79] |
 | **FalkorDB** | Property graph on sparse matrices (GraphBLAS); openCypher; Redis/Valkey module [90] | Single process inside Redis/Valkey [92] | No single-graph sharding; a cluster spreads *different* graphs [93] | Async Redis replication; failover via Sentinel or Cluster [92][96] | SSPLv1 or AGPLv3 [102] | FalkorDB Cloud [98] | Redis Helm charts; KubeBlocks operator [100][101] |
 | **Stardog** | RDF; SPARQL, GraphQL; virtual graphs; reasoning [106][107] | HA cluster (Coordinator and Participants plus ZooKeeper) [109] | None ("no sharding") [109] | Synchronous full replication; geo replicas (EE) [109][110][113] | Proprietary; free tier restricted [113][118] | Stardog Cloud [119] | Helm chart (`kube-stardog-stack`) [116] |
 | **JanusGraph** | Property graph; Gremlin (Apache TinkerPop) [139] | Graph layer over Cassandra, ScyllaDB, HBase, Bigtable or BerkeleyDB, plus Elasticsearch, OpenSearch, Solr or Lucene index [140] | Inherited from the storage backend; random partitioning by default [141] | Inherited from the backend (e.g. Cassandra replication factor) [143] | Apache 2.0 [149] | None first-party; self-run on managed backends [151] | Docker image; no official Helm chart or operator found |
@@ -949,7 +1723,7 @@ Each profile follows the same structure. Statements about edition gating are tak
   - A Kubernetes operator is recommended over the HA chart, which Memgraph plans to deprecate [79]; the operator is described as work in progress.
   - Prometheus metrics are Enterprise only [84].
 - **Licensing & cost.**
-  - Community is **BSL 1.1**. Production use is allowed for internal business purposes; offering it as a service or redistributing it is not. It converts to Apache 2.0 on 2030-09-12 [85].
+  - Community is **BSL 1.1**. Production use is allowed for internal business purposes; offering it as a service or redistributing it is not. It converts to Apache 2.0 on a change date in 2030 (the current BSL file reads "2030-21-10", not a valid date; exact day not verified) [85].
   - Enterprise only: HA with automatic failover, multi-tenancy, RBAC/LBAC, SSO/LDAP, audit, metrics, CRON snapshots [75].
   - The Enterprise licence is priced on memory, by quote [75][86].
 - **Ecosystem.** MAGE (including LLM and embedding modules), LangChain and LlamaIndex integrations, vector search and GraphRAG in Community [72][86].
@@ -1796,6 +2570,7 @@ Two lessons for capacity planning:
 All URLs were accessed in December 2026. ehgraph references point to the public repository and wiki; facts were read from a local checkout of the repository and of the wiki.
 
 **TigerGraph**
+
 1. TigerGraph 4.2 release notes — https://www.tigergraph.com/docs/tigergraph-server/4.2/release-notes/
 2. TigerGraph 4.3 release notes — https://tigergraph.com/docs/tigergraph-server/4.3/release-notes/
 3. TigerGraph comparison of editions (4.2) — https://www.tigergraph.com/docs/tigergraph-server/4.2/intro/comparison-of-editions
@@ -1822,6 +2597,7 @@ All URLs were accessed in December 2026. ehgraph references point to the public 
 24. LDBC SNB Interactive audited results — https://ldbcouncil.org/benchmarks/snb/interactive/
 
 **NebulaGraph**
+
 25. NebulaGraph releases (GitHub) — https://github.com/vesoft-inc/nebula/releases
 26. NebulaGraph Enterprise v5.2 announcement — https://www.download.nebula-graph.io/posts/NebulaGraph_Enterprise_v5.2_Powers_the_Next_Generation_of_AI_Applications
 27. What is NebulaGraph (3.8.0) — https://docs.nebula-graph.io/3.8.0/1.introduction/1.what-is-nebula-graph/
@@ -1845,6 +2621,7 @@ All URLs were accessed in December 2026. ehgraph references point to the public 
 45. NebulaGraph Algorithm — https://docs.nebula-graph.io/3.8.0/graph-computing/nebula-algorithm/
 
 **Neo4j**
+
 46. Neo4j 2026.10.2 release notes — https://neo4j.com/release-notes/database/neo4j-2026-10-2/
 47. Cypher GQL conformance — https://neo4j.com/docs/cypher-manual/current/appendix/gql-conformance/
 48. Neo4j Operations Manual: introduction (editions) — https://neo4j.com/docs/operations-manual/current/introduction/
@@ -1871,6 +2648,7 @@ All URLs were accessed in December 2026. ehgraph references point to the public 
 69. Neo4j 2026.05.0 release notes — https://neo4j.com/release-notes/database/neo4j-2026-05-0/
 
 **Memgraph**
+
 70. Memgraph release notes — https://memgraph.com/docs/release-notes
 71. Memgraph differences in Cypher implementations — https://memgraph.com/docs/querying/differences-in-cypher-implementations
 72. Memgraph advanced algorithms (MAGE) — https://memgraph.com/docs/advanced-algorithms
@@ -1892,6 +2670,7 @@ All URLs were accessed in December 2026. ehgraph references point to the public 
 88. Memgraph write-speed comparison, 2024 (vendor-published) — https://memgraph.com/blog/memgraph-or-neo4j-analyzing-write-speed-performance
 
 **FalkorDB**
+
 89. FalkorDB releases — https://github.com/FalkorDB/FalkorDB/releases
 90. FalkorDB design — https://docs.falkordb.com/design.md
 91. FalkorDB Cypher known limitations — https://docs.falkordb.com/cypher/known-limitations
@@ -1910,6 +2689,7 @@ All URLs were accessed in December 2026. ehgraph references point to the public 
 104. FalkorDB Bolt support — https://docs.falkordb.com/integration/bolt-support.md
 
 **Stardog**
+
 105. Stardog platform release notes — https://docs.stardog.com/release-notes/stardog-platform
 106. Stardog virtual graphs — https://docs.stardog.com/virtual-graphs/
 107. Stardog inference engine — https://docs.stardog.com/inference-engine/
@@ -1928,6 +2708,7 @@ All URLs were accessed in December 2026. ehgraph references point to the public 
 120. Stardog license request — https://www.stardog.com/license-request
 
 **GraphDB**
+
 121. GraphDB 11.5 release notes — https://graphdb.ontotext.com/documentation/11.5/release-notes.html
 122. Graphwise announcement of GraphDB 12 (2026-12-02) — https://graphwise.ai/news/graphwise-launches-major-upgrades-across-its-context-platform-to-help-enterprises-scale-reliable-hallucination-free-ai/
 123. GraphDB product page (editions) — https://graphwise.ai/components/graphdb/
@@ -1946,6 +2727,7 @@ All URLs were accessed in December 2026. ehgraph references point to the public 
 136. GraphDB GraphQL — https://graphdb.ontotext.com/documentation/11.5/graphql.html
 
 **JanusGraph**
+
 137. JanusGraph releases — https://github.com/JanusGraph/janusgraph/releases
 138. JanusGraph changelog — https://docs.janusgraph.org/changelog/
 139. JanusGraph documentation — https://docs.janusgraph.org/
@@ -1964,6 +2746,7 @@ All URLs were accessed in December 2026. ehgraph references point to the public 
 152. JanusGraph technical limitations — https://docs.janusgraph.org/advanced-topics/technical-limitations/
 
 **ArcadeDB**
+
 153. ArcadeDB releases — https://github.com/ArcadeData/arcadedb/releases
 154. ArcadeDB documentation — https://docs.arcadedb.com/arcadedb/
 155. ArcadeDB API and integration — https://docs.arcadedb.com/arcadedb/api-integration
@@ -1981,6 +2764,7 @@ All URLs were accessed in December 2026. ehgraph references point to the public 
 167. Independent comparative preprint including ArcadeDB (arXiv) — https://arxiv.org/pdf/2611.07971
 
 **Azure Cosmos DB for Apache Gremlin**
+
 168. Cosmos DB for Apache Gremlin overview (with guidance banner) — https://learn.microsoft.com/en-us/azure/cosmos-db/gremlin/introduction
 169. Graph in Microsoft Fabric overview — https://learn.microsoft.com/en-us/fabric/graph/overview
 170. Cosmos DB Gremlin support and compatibility — https://learn.microsoft.com/en-us/azure/cosmos-db/gremlin/support
@@ -2000,6 +2784,7 @@ All URLs were accessed in December 2026. ehgraph references point to the public 
 184. Cosmos DB multi-region writes — https://learn.microsoft.com/en-us/azure/cosmos-db/multi-region-writes
 
 **Amazon Neptune**
+
 185. What is Amazon Neptune — https://docs.aws.amazon.com/neptune/latest/userguide/intro.html
 186. Neptune engine releases — https://docs.aws.amazon.com/neptune/latest/userguide/engine-releases.html
 187. Neptune Gremlin implementation differences — https://docs.aws.amazon.com/neptune/latest/userguide/access-graph-gremlin-differences.html
@@ -2026,6 +2811,7 @@ All URLs were accessed in December 2026. ehgraph references point to the public 
 208. AWS services in scope: PCI DSS — https://aws.amazon.com/compliance/services-in-scope/PCI/
 
 **ehgraph**
+
 209. ehgraph repository (README.md, LICENSE, Cargo.toml, Dockerfile, deploy/, specs/) — https://github.com/noetl/ehgraph
 210. ehgraph wiki: Home — https://github.com/noetl/ehgraph/wiki/Home
 211. ehgraph wiki: Architecture — https://github.com/noetl/ehgraph/wiki/Architecture
@@ -2039,6 +2825,7 @@ All URLs were accessed in December 2026. ehgraph references point to the public 
 219. ehgraph wiki: API and MCP — https://github.com/noetl/ehgraph/wiki/API-and-MCP
 
 **Kubernetes and integration**
+
 220. Kubernetes StatefulSets — https://kubernetes.io/docs/concepts/workloads/controllers/statefulset/
 221. Kubernetes: assigning pods to nodes (affinity/anti-affinity) — https://kubernetes.io/docs/concepts/scheduling-eviction/assign-pod-node/
 222. Kubernetes topology spread constraints — https://kubernetes.io/docs/concepts/scheduling-eviction/topology-spread-constraints/
@@ -2048,11 +2835,13 @@ All URLs were accessed in December 2026. ehgraph references point to the public 
 226. Debezium documentation — https://debezium.io/documentation/reference/stable/index.html
 
 **Licence review**
+
 227. Neo4j licence (GPL v3 for Community) — https://github.com/neo4j/neo4j/blob/dev/LICENSE.txt
 228. Memgraph Enterprise Licence Agreement (Global Version, 1 January 2026), Section 3.2 — https://github.com/memgraph/memgraph/blob/master/licenses/MEL.pdf
 229. GraphDB Free licence agreement, Article 15.3 — https://graphdb.ontotext.com/LICENSE-GraphDB-Free.txt
 
 **LDBC SNB BI audit disclosures (TigerGraph; test sponsor TigerGraph, auditor organisation Pometry)**
+
 230. LDBC SNB BI audit, TigerGraph 3.7.0, SF1000, report date 2022-11-09: full disclosure report — https://ldbcouncil.org/docs/audits/snb/LDBC_SNB_BI_20221109_SF1000_tigergraph.pdf; executive summary — https://ldbcouncil.org/docs/audits/snb/LDBC_SNB_BI_20221109_SF1000_tigergraph-executive_summary.pdf
 231. LDBC SNB BI audit, TigerGraph 3.7.0, SF100, report date 2023-04-06: full disclosure report — https://ldbcouncil.org/docs/audits/snb/LDBC_SNB_BI_20230406_SF100_tigergraph.pdf; executive summary — https://ldbcouncil.org/docs/audits/snb/LDBC_SNB_BI_20230406_SF100_tigergraph-executive_summary.pdf
 232. LDBC SNB BI audit, TigerGraph 3.7.0, SF1000, report date 2023-04-06: full disclosure report — https://ldbcouncil.org/docs/audits/snb/LDBC_SNB_BI_20230406_SF1000_tigergraph.pdf; executive summary — https://ldbcouncil.org/docs/audits/snb/LDBC_SNB_BI_20230406_SF1000_tigergraph-executive_summary.pdf
@@ -2060,19 +2849,30 @@ All URLs were accessed in December 2026. ehgraph references point to the public 
 234. LDBC SNB BI audit, TigerGraph 3.7.0, SF1000, report date 2024-10-10: full disclosure report — https://ldbcouncil.org/docs/audits/snb/LDBC_SNB_BI_20241010_SF1000_tigergraph.pdf; executive summary — https://ldbcouncil.org/docs/audits/snb/LDBC_SNB_BI_20241010_SF1000_tigergraph-executive_summary.pdf
 
 **ehgraph issue tracker**
+
 235. ehgraph issue #33, "Bolt: ~40 ms per request (no TCP_NODELAY, multi-write replies)" — https://github.com/noetl/ehgraph/issues/33
 
 **Measurement harness and durability defaults**
 
 236. ehgraph graph database benchmark harness, `bench/graph-db-eval/README.md` and result files (pull request #34) — https://github.com/noetl/ehgraph/pull/34
-237. Memgraph documentation: configuration settings (`--storage-wal-file-flush-every-n-tx`) — https://memgraph.com/docs/database-management/configuration
+237. Neo4j Operations Manual: database internals and transactional behavior — https://neo4j.com/docs/operations-manual/current/database-internals/
 238. Memgraph documentation: data durability — https://memgraph.com/docs/fundamentals/data-durability
-239. Redis 7.4 self-documented configuration file, `redis.conf` (`appendonly`, `save`, `appendfsync`) — https://raw.githubusercontent.com/redis/redis/7.4/redis.conf
-240. Redis documentation: persistence — https://redis.io/docs/latest/operate/oss_and_stack/management/persistence/
-241. NebulaGraph v3.8.0 source, `src/kvstore/wal/FileBasedWal.cpp` (`wal_sync` flag) — https://github.com/vesoft-inc/nebula/blob/v3.8.0/src/kvstore/wal/FileBasedWal.cpp
-242. NebulaGraph v3.8.0 source, `src/kvstore/RocksEngineConfig.cpp` (`rocksdb_wal_sync` flag) — https://github.com/vesoft-inc/nebula/blob/v3.8.0/src/kvstore/RocksEngineConfig.cpp
-243. Neo4j Operations Manual: database internals and transactional behavior — https://neo4j.com/docs/operations-manual/current/database-internals/
-244. FalkorDB documentation: Docker — https://docs.falkordb.com/operations/docker
+239. Memgraph documentation: configuration settings (`--storage-wal-file-flush-every-n-tx`) — https://memgraph.com/docs/database-management/configuration
+240. Redis 7.4 self-documented configuration file, `redis.conf` (`appendonly`, `save`, `appendfsync`) — https://raw.githubusercontent.com/redis/redis/7.4/redis.conf
+241. Redis documentation: persistence — https://redis.io/docs/latest/operate/oss_and_stack/management/persistence/
+242. FalkorDB documentation: Docker — https://docs.falkordb.com/operations/docker
+243. NebulaGraph v3.8.0 source, `src/kvstore/wal/FileBasedWal.cpp` (`wal_sync` flag) — https://github.com/vesoft-inc/nebula/blob/v3.8.0/src/kvstore/wal/FileBasedWal.cpp
+244. NebulaGraph v3.8.0 source, `src/kvstore/RocksEngineConfig.cpp` (`rocksdb_wal_sync` flag) — https://github.com/vesoft-inc/nebula/blob/v3.8.0/src/kvstore/RocksEngineConfig.cpp
+
+**Added in revision 2 (engine release status; products not covered)**
+
+245. NebulaGraph releases (v3.8.0, source archive dated 2024-05-17) — https://github.com/vesoft-inc/nebula/releases
+246. Microsoft Learn: What is graph in Microsoft Fabric? — https://learn.microsoft.com/en-us/fabric/graph/overview
+247. Google Cloud: Spanner Graph overview — https://docs.cloud.google.com/spanner/docs/graph/overview
+248. Apache AGE: Graph Database for PostgreSQL — https://age.apache.org/
+249. Dgraph documentation — https://docs.dgraph.io/
+250. Aerospike Graph Service documentation — https://aerospike.com/docs/graph/
+251. PuppyGraph — https://www.puppygraph.com/
 
 ---
 
