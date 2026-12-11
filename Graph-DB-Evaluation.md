@@ -59,6 +59,10 @@ Checked every candidate's license for benchmark / "DeWitt" clauses before runnin
 
 ## Results so far
 
+### Revision 3 (started 2026-12-11 07:30 PT)
+
+Owner: "check all unverified points". 208 "not verified" occurrences (112 lines) in revision 2 are being re-checked against live primary sources in six parallel batches (licensing/versions, security x2, scaling/runtime, operations/marketplaces, TCO/scores/profiles); each becomes a cited fact or an explicit "not publicly disclosed" statement. Also: neutral wording replaces references to the commissioning party. Revision 2 files backed up in `v2-2026-12-10/` on the owner's box.
+
 ### Revision 2 (2026-12-10 22:30 PT): published
 
 Owner review asked for new Executive Summary parts; no benchmark reruns. Report wiki commit `27203e6`; PDF 117 pages + DOCX on the owner's box (v1 kept alongside).
@@ -108,4 +112,4 @@ Durability defaults differ: ehgraph and Neo4j sync each commit; Memgraph, Falkor
 - 2026-12-09: Managed services (Cosmos DB, Neptune) are desk research only; no cloud deploys.
 - 2026-12-09: Benchmarks run on MS-A2 (amd64) and the DGX Spark (arm64); the Mac Studio is not used for runs (disk nearly full).
 
-Last updated 2026-12-10 22:30 PT.
+Last updated 2026-12-11 07:35 PT.
