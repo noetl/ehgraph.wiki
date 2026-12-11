@@ -4,15 +4,15 @@
 |---|---|
 | **Date** | 2026-12-14 |
 | **Prepared** | 2026-12-10 |
-| **Revised** | 2026-12-11 (revision 3: every point previously marked "not verified" re-checked against live primary sources and replaced with a cited fact or an explicit "not publicly disclosed"; neutral wording throughout. Revision 2 added the executive-summary requirements, licensing, security, scaling, runtime, operations and TCO sections) |
-| **Desk research** | Verified against vendor documentation and official sources as of 9–10 December 2026 |
+| **Revised** | 2026-12-11 (revision 4: added Sections 1.8 and 4.2 on implementation languages, library health, algorithms, extensibility and client protocols, plus corrections from that research (FalkorDB Bolt removal and Rust 6.x engine, Memgraph MAGE repository archived, ehgraph Bolt fix after our runs). Revision 3: every point previously marked "not verified" re-checked against live primary sources and replaced with a cited fact or an explicit "not publicly disclosed"; neutral wording throughout. Revision 2 added the executive-summary requirements, licensing, security, scaling, runtime, operations and TCO sections) |
+| **Desk research** | Verified against vendor documentation and official sources as of 9–11 December 2026 |
 | **Measurements** | Single-node container benchmark on one amd64 and one arm64 host, run 2026-12-09 22:13–23:03 PST (2026-12-10 06:13–07:03 UTC) (Section 3) |
 
 ---
 
 ## 1. Executive summary
 
-This summary starts with the legally binding licensing picture, then the proposed baseline requirements and weighted scoring, followed by security, scaling, runtime, operations and an illustrative TCO. Section 1.8 gives the overall findings, recommendations and headline measured results. New facts in Sections 1.1–1.7 are cited as footnotes; "not verified" marks claims we could not confirm from a current primary source, and "by quote" marks prices that are not public.
+This summary starts with the legally binding licensing picture, then the proposed baseline requirements and weighted scoring, followed by security, scaling, runtime, operations and an illustrative TCO. Section 1.8 compares implementation languages, library health, algorithms, extensibility and client protocols (detail in Section 4.2). Section 1.9 gives the overall findings, recommendations and headline measured results. New facts in Sections 1.1–1.8 are cited as footnotes; "not verified" marks claims we could not confirm from a current primary source, and "by quote" marks prices that are not public.
 
 ### 1.1 License comparison
 
@@ -352,13 +352,13 @@ This lowers TigerGraph and raises Neptune and ArcadeDB, consistent with the comm
 | **Neo4j Aura** (managed) | Native; OIDC SSO on Business Critical and Virtual Dedicated Cloud only (not Free/Professional) [^vg2-5][^vg2-6]. SAML not documented | Aura API: OAuth2 client credentials, bearer tokens expire after 3600 s (management API) [^vg2-7]. DB workload identity not documented | RBAC and fine-grained access on Business Critical and Virtual Dedicated Cloud only [^vg2-5] | "Aura always requires encrypted connections" [^sec11] | AES-256 through the cloud provider; customer-managed keys supported [^sec11] (Virtual Dedicated Cloud tier only [^vg2-5]) | Trust Center lists "Audit Logging" [^sec12]; security and query log forwarding on Business Critical and Virtual Dedicated Cloud only [^vg2-5] | No PQC documented for Aura; endpoints list TLS 1.2 and 1.3 only [^vg2-8] | SOC 2 Type 2, ISO/IEC 27001:2022, HIPAA (listed) [^sec12]. FedRAMP: not listed on the Trust Center as of Dec 2026 (TX-RAMP is listed) [^sec12] |
 | **Memgraph Community** (benchmarked) | Native users and passwords ("supported within the Community version") [^sec14]. LDAP and SSO are Enterprise [^sec16][^sec17] | No Bolt client-cert (mTLS) option; Bolt flags are server cert/key only [^sec18][^vg2-20]. API tokens and workload identity: none documented | **No RBAC.** Roles need Enterprise [^sec15][^sec16]. A user created without a password can log in "using any password" [^sec14] | Bolt TLS (`--bolt-cert-file`/`--bolt-key-file`); no edition restriction stated [^sec18] | Not native; docs recommend disk encryption (LUKS) [^vg2-21] | No; the audit log is Enterprise [^sec19] | No PQC documented as of Dec 2026 | n/a |
 | **Memgraph Enterprise / Cloud** | Native, LDAP, SSO (OIDC, SAML) through auth modules [^sec16][^sec17]. Kerberos via built-in `kerberos.py` auth module (GSSAPI) [^vg2-22] | Intra-cluster mTLS (HA) [^vg2-23]. No Bolt client certs, API tokens or workload identity documented [^sec18] | RBAC, label-based (LBAC) and property-based (PBAC) access control [^sec16] | Bolt TLS. Intra-cluster TLS (`--cluster-cert-file`, `--cluster-ca-file`) [^sec18]. Cloud: "All connections use SSL" (self-signed certificate) [^sec20] | Not native; disk encryption (LUKS) recommended [^vg2-21] | Query audit log (`--audit-enabled`) [^sec19] | No PQC documented as of Dec 2026 | No certifications published (no trust or compliance page found) [^vg2-24] |
-| **NebulaGraph 3.8 (open source)** (benchmarked) | Native only. **Authentication is disabled by default**: root plus any password is accepted until `--enable_authorize=true` [^sec21]. LDAP is Enterprise [^sec23] | mTLS: the NebulaGraph Operator lists mTLS [^sec28]. Engine-level: `ca_path`/`cert_path`/`key_path`, two-way client certs supported in Console [^sec24][^vg2-25] | Built-in roles per graph space (GOD, ADMIN, DBA, USER, GUEST). "Does not support custom roles" [^sec22] | SSL client↔graphd and between graph/meta/storage. `enable_ssl` defaults to false [^sec24] | Not native; none documented in the 3.8 docs | No; the audit log is Enterprise [^sec23][^sec25] | No PQC documented as of Dec 2026 | n/a |
+| **NebulaGraph 3.8 (open source)** (benchmarked) | Native only. **Authentication is disabled by default**: root plus any password is accepted until `--enable_authorize=true` [^sec21]. LDAP is Enterprise [^sec23] | mTLS: the NebulaGraph Operator lists mTLS [^sec28]. Engine-level: `ca_path`/`cert_path`/`key_path` (server certificates); two-way certificates documented for Console (client side) only [^sec24][^vg2-25]. Client-certificate enforcement by graphd is not documented on the 3.8.0 SSL page [^eb-26] | Built-in roles per graph space (GOD, ADMIN, DBA, USER, GUEST). "Does not support custom roles" [^sec22] | SSL client↔graphd and between graph/meta/storage. `enable_ssl` defaults to false [^sec24] | Not native; none documented in the 3.8 docs | No; the audit log is Enterprise [^sec23][^sec25] | No PQC documented as of Dec 2026 | n/a |
 | **NebulaGraph Enterprise 5.x** | LDAP and RBAC [^sec25]. The pricing page lists SAML 2.0 and OIDC [^sec27] (Enterprise only; not Open source or Cloud [^sec27]). Kerberos: not documented for the engine | API tokens and mTLS not documented (pricing lists REST API only) [^sec27] | Fine-grained "down to the property level" [^sec26] | TLS (as open source) [^sec24][^sec27] | Not documented; pricing lists only transmission encryption [^sec27] | Audit log [^sec25] | No PQC documented as of Dec 2026 | No certifications published on pricing page or site [^sec27] |
 | **TigerGraph Community** (not benchmarked; licence) | Password only. "LDAP and SSO": No [^sec29]. Auth is **off by default**; default superuser `tigergraph`/`tigergraph` [^sec30][^sec31] | REST tokens via `/requesttoken` [^sec31] | "Built-in roles only" [^sec29] | **No TLS**: "Data in-transit encryption (TLS) is not available" [^sec34] | Listed as "Encryption at rest" [^sec29]. Done at disk or kernel level, "invisible to TigerGraph" [^sec36] | Audit log exists, disabled by default [^sec37] (edition not stated) | No (no TLS) | n/a |
-| **TigerGraph Enterprise / Savanna** | Password, LDAP [^sec32], SAML 2.0 SSO [^sec34], OIDC [^sec33]. Kerberos (SPNEGO) SSO for GraphStudio and Admin Portal from 4.3.0 [^vg2-10] | REST bearer tokens via `/requesttoken` [^sec31]; default lifetime 1 month (JWT `/gsql/v1/tokens`: one week); no rotation feature documented, revocation via `DELETE` [^vg2-11][^vg2-12]. LDAP client certs not supported [^sec32] | RBAC with object privileges and **vertex-level row policies** (not edges) [^sec30][^sec39] | TLS 1.2/1.3. TLS 1.3 is the default for client and internal cluster traffic [^sec35] | Disk, kernel or FUSE encryption, not native [^sec36]. Compliance page: "AES 256 Encryption at Rest" [^sec38] | `System.Audit.Enable` (off by default) [^sec37] | **Yes (client-facing).** TLS 1.3 X25519MLKEM768 from 4.2.3. Not for intra-cluster, LDAP/SSO, Kafka or Java clients [^sec35] | Savanna: SOC 2 Type 2. DB: PCI-DSS [^sec29][^sec34]. ISO 27001 [^sec38]. HIPAA and FedRAMP: not listed on the compliance page [^sec38] |
+| **TigerGraph Enterprise / Savanna** | Password, LDAP [^sec32], SAML 2.0 SSO [^sec34], OIDC [^sec33]. Kerberos (SPNEGO) SSO for GraphStudio and Admin Portal from 4.3.0 [^vg2-10] | REST bearer tokens via `/requesttoken` [^sec31]; default lifetime 1 month (JWT `/gsql/v1/tokens`: one week); no rotation feature documented, revocation via `DELETE` [^vg2-11][^vg2-12]. LDAP client certs not supported [^sec32]. NGINX mTLS from 4.3.0 (still RC at time of writing); not supported by pyTigerGraph [^eb-44][^eb-30] | RBAC with object privileges and **vertex-level row policies** (not edges) [^sec30][^sec39] | TLS 1.2/1.3. TLS 1.3 is the default for client and internal cluster traffic [^sec35] | Disk, kernel or FUSE encryption, not native [^sec36]. Compliance page: "AES 256 Encryption at Rest" [^sec38] | `System.Audit.Enable` (off by default) [^sec37] | **Yes (client-facing).** TLS 1.3 X25519MLKEM768 from 4.2.3. Not for intra-cluster, LDAP/SSO, Kafka or Java clients [^sec35] | Savanna: SOC 2 Type 2. DB: PCI-DSS [^sec29][^sec34]. ISO 27001 [^sec38]. HIPAA and FedRAMP: not listed on the compliance page [^sec38] |
 | **FalkorDB (SSPL/OSS)** (benchmarked) | Redis/Valkey `AUTH` and ACL users [^sec40][^sec45]. Default Redis user `on nopass` [^sec45]. Auth only with `--requirepass` [^sec41]. No LDAP, SSO or Kerberos documented; Enterprise docs list password auth only [^vg2-13] | Redis TLS is mutual by default (`tls-auth-clients`) when built with TLS [^sec46]. Official image (based on `redis`) enables TLS only with `TLS=1` (default 0), self-generated certs and `--tls-auth-clients no` [^vg2-14] | Command ACL plus per-graph read/write key patterns (`%R~`, `%W~`; `GRAPH.RO_QUERY`) [^sec40]. No property level | Redis `tls-port`, `tls-replication`, `tls-cluster` [^sec46] (image: `TLS=1` enables client TLS [^vg2-14]) | Not native; none documented [^vg2-13] | `ACL LOG` only (auth attempts and rule changes) [^sec40] | No PQC documented [^vg2-13]. Redis documents `tls-groups` but no PQC [^sec46] | n/a |
 | **FalkorDB Cloud** | Not documented; no SSO stated on plans, Trust Center or enterprise security pages [^sec42][^vg2-13] | mTLS and API tokens not documented [^vg2-13] | "Graph Access Control" on all tiers [^sec42] | TLS on Startup tier and above; not on Free. VPC on Enterprise [^sec42] | Encrypted at rest; keys in the cloud KMS, "rotated annually" [^sec44] | Trust Center lists "Audit Logging" [^sec44] | No PQC documented [^sec44][^vg2-13] | SOC 2 Type II [^sec43][^sec44]. HIPAA (listed) [^sec44]. ISO 27001 and FedRAMP: not listed on the Trust Center [^sec44] |
-| **ArcadeDB** (single Apache-2.0 edition; "no separate enterprise edition" [^sec52]) (benchmarked) | Native users. **Root password required** at first start (PBKDF2-hashed) [^sec48][^sec49]. No LDAP, SSO or Kerberos settings in the server configuration [^vg2-15] | HA shared cluster token (`arcadedb.ha.clusterToken`, default derived from cluster name and root password) and optional Raft mTLS (`arcadedb.ha.tls.mutualAuth`) [^vg2-15][^vg2-16] | Users and groups per database, permissions down to **type level** (create/read/update/delete records) [^sec50]. Property level: not found | SSL disabled by default ("Consider enabling") [^sec49]. HA peer transfers encrypted when `arcadedb.ssl.enabled=true` [^sec51] | No built-in encryption at rest documented [^vg2-15] | No audit log documented [^vg2-15] | No PQC documented (JVM: see note) | n/a (support subscriptions only [^sec52]) |
+| **ArcadeDB** (single Apache-2.0 edition; "no separate enterprise edition" [^sec52]) (benchmarked) | Native users. **Root password required** at first start (PBKDF2-hashed) [^sec48][^sec49]. No LDAP, SSO or Kerberos settings in the server configuration [^vg2-15] | HA shared cluster token (`arcadedb.ha.clusterToken`, default derived from cluster name and root password) and optional Raft TLS (`ha.tls.enabled`), mutual by default (`ha.tls.mutualAuth` defaults to `true`) [^vg2-15][^vg2-16][^ec-7] | Users and groups per database, permissions down to **type level** (create/read/update/delete records) [^sec50]. Property level: not found | SSL disabled by default ("Consider enabling") [^sec49]. HA peer transfers encrypted when `arcadedb.ssl.enabled=true` [^sec51] | No built-in encryption at rest documented [^vg2-15] | No audit log documented [^vg2-15] | No PQC documented (JVM: see note) | n/a (support subscriptions only [^sec52]) |
 | **JanusGraph** (Gremlin Server, Apache 2.0) (benchmarked) | **No auth by default** ("allow all requests") [^sec54]. `JanusGraphSimpleAuthenticator` (HTTP basic/SASL) [^sec53]. Kerberos through TinkerPop [^sec54]. No LDAP or SSO authenticator is shipped; the docs list only simple/SASL-HMAC (JanusGraph) and Simple/Kerberos (TinkerPop) [^sec53][^sec54] | Client certs: `ssl.needClientAuth=REQUIRE` [^sec54]. HMAC session tokens, 1 h expiry by default [^sec53] | **None built in.** "Gremlin Server is not shipped with `Authorizer` implementations" [^sec54] | `ssl.enabled` defaults to false [^sec54]. Client-to-backend TLS is configurable, e.g. `storage.cql.ssl.enabled` [^vg3-9]. No JanusGraph internode encryption documented (storage-backend concern) | None built in; not covered in the JanusGraph docs (storage-backend concern) | `enableAuditLog` (default false) logs the user, address and query [^sec54] | No PQC statement documented; tested on Java 11, 17, 21 and 25 [^vg3-5] (JVM: see note) | n/a |
 | **Stardog** (Free / Enterprise / Cloud) (not benchmarked) | Native (default `admin`/`admin`, "minimal and insecure") [^sec77], LDAP [^sec78], Kerberos [^sec79], OAuth 2.0 JWT (Entra ID, Okta) [^sec80]. **Free: no LDAP** [^sec85] | JWT bearer tokens [^sec80]. mTLS: not in current docs (a client-certificate option appears only in the 4.0 release notes) [^vg3-13] | RBAC [^sec77]. Named-graph security (off by default) [^sec81]. Property-level masking (off by default, "not production-ready") [^sec82] | Client TLS (`--enable-ssl`/`--require-ssl`) [^sec83]. Cluster TLS: "SSL for intra-cluster communication" since 7.3.1 (release notes only) [^vg3-13] | **None:** "Remove encryption at rest support" in 11.0.0; use disk encryption [^vg3-13] | Audit log, off by default (`logging.audit.enabled`); edition not stated [^vg3-14] | None documented; Java 21 since 12.0.0 [^vg3-13] (JVM: see note) | Cloud: SOC 2 **Type I** report [^sec84]. Trust center also lists SOC 2 Type 2 [^vg3-15]. ISO 27001 and HIPAA are not listed [^sec84][^vg3-15] |
 | **GraphDB Free** (not benchmarked) | **Security off by default**; `admin`/`root` [^sec86]. Basic and GDB token auth [^sec87]. LDAP, OpenID/OAuth and Kerberos are **Enterprise only** [^sec88] | GDB tokens [^sec87]. X.509 client certs: Enterprise only [^sec88] | Per-repository read/write roles (ROLE_USER etc.) [^sec87]. FGAC: Enterprise [^sec88][^sec89] | HTTPS for client and cluster [^sec90] | Native AES-256-GCM per repository DEK [^sec90] (edition not stated) | Audit trail via `graphdb.audit.role` [^sec91] (edition not stated) | None documented; GraphDB 11 requires JDK 21 and "does not officially support Java versions above 21" [^vg3-1], so JDK 27 hybrid ML-KEM is not on a supported stack | n/a |
@@ -739,7 +739,94 @@ Notes:
 [^tco14]: report-v1.md in this directory (HA and edition rows, with its own cited sources)
 
 
-### 1.8 Overall findings, recommendations and headline measured results
+### 1.8 Engineering, extensibility and protocol comparison
+
+**Key findings**
+
+- **Languages and memory safety.** The candidates fall into three groups:
+  - JVM: Neo4j, JanusGraph, ArcadeDB, Stardog and GraphDB. These are memory-safe, but heap, GC and page-cache tuning is the operator's job [^ea-1][^ea-3][^eb-45][^ec-1][^ec-20][^ec-43].
+  - Native C++: Memgraph, NebulaGraph and the TigerGraph core. These have no GC and a small footprint, but no language-level memory safety [^ea-31][^ea-33][^eb-1][^eb-5][^eb-27].
+  - Rust: ehgraph, and FalkorDB from 6.x. FalkorDB 6.x still links C libraries (GraphBLAS, LAGraph, RediSearch), and its C 4.x line is still released in parallel [^ed-2][^ea-58][^ea-61][^ea-63].
+  
+  Neptune and Cosmos DB do not disclose their implementation [^ed-18][^ed-37].
+- **Memory safety did not prevent serious flaws.** JVM engines still produced critical logic and authentication flaws:
+  - ArcadeDB published 65 advisories in Apr–Dec 2026 (7 critical), so only ≥ 26.12.1 is acceptable [^ec-4][^ec-5].
+  - GraphDB needs ≥ 11.5.2 for GDB-SA-2026-001 [^ec-41].
+  
+  Memgraph and FalkorDB publish no `SECURITY.md` and no GitHub advisories [^ea-34][^ea-63][^ea-65].
+- **Engine health.**
+  - Active, with releases since mid-November 2026: Neo4j, Memgraph, FalkorDB, TigerGraph, ArcadeDB, Stardog and GraphDB [^ea-6][^ea-37][^ea-61][^eb-28][^ec-2][^ec-19][^ec-41].
+  - Stalled: open-source NebulaGraph. Its last release was 3.8.0 (2024-05-17), and its 3.x drivers last shipped in October 2024 [^eb-1][^eb-9].
+  - Frozen: the Cosmos DB Gremlin surface. Its drivers are pinned to TinkerPop 3.4.13 (2022), against 3.8.3 upstream [^ed-37][^ed-39][^ed-20].
+  - Slow: JanusGraph, which had a two-year gap between 1.1.0 and 1.2.0 [^eb-47].
+- **Archived and deprecated parts to plan around:**
+  - FalkorDB removed Bolt in 4.20.0 [^ea-84].
+  - Memgraph's `mage` repository is archived; MAGE has been part of `memgraph/memgraph` since 3.8.0 [^ea-39][^ea-40].
+  - Neo4j deprecated its HTTP API and archived `neo4j-streams` [^ea-20][^ea-19].
+  - Stardog ML is to be removed in 13 [^ec-31].
+  - GraphDB's Solr connector is to be removed in 12 [^ec-41].
+  - Neptune's `gremlin-java-sigv4` is deprecated and archived [^ed-28].
+- **Algorithms: the open-source vs commercial split varies widely.**
+  - Broad built-in sets with no paid tier: ArcadeDB (about 70 `algo.*` procedures) and FalkorDB [^ec-8][^ea-79].
+  - Gated: Neo4j GDS Community is capped at 4 cores and 3 models [^ea-21]. Memgraph's dynamic algorithms are Enterprise-only [^ea-51]. NebulaGraph moves algorithms to Enterprise 5.x, and its open-source Spark library last released in 2024 [^eb-21][^eb-17].
+  - Spark-only: Stardog and JanusGraph [^ec-28][^eb-56].
+  - None: ehgraph and Cosmos DB [^ed-11][^ed-37].
+  - Roadmaps: only FalkorDB publishes an algorithm roadmap (Leiden/Louvain, A* and CCH being ported to 6.x) [^ea-58].
+- **Extension isolation is weak almost everywhere.** User code runs in-process and unsandboxed in:
+  - Neo4j procedures (allowlist default `*`) [^ea-24];
+  - Memgraph native modules, which can crash the server [^ea-33];
+  - NebulaGraph `.so` UDFs (`enable_udf=true` in the shipped config) [^eb-22];
+  - JanusGraph Groovy scripts [^eb-58];
+  - Stardog and GraphDB Java plugins [^ec-34][^ec-54].
+  
+  Bounded exceptions: ArcadeDB's locked-down GraalVM JavaScript [^ec-10], FalkorDB's read-only QuickJS UDFs [^ea-81] and Memgraph's out-of-process auth modules [^ea-55]. Neptune, Cosmos DB and ehgraph run no user code [^ed-32][^ed-37][^ed-11]. Only JanusGraph documents pluggable storage [^eb-48].
+- **Client wire security: plaintext by default in every self-hosted product.**
+  - Neo4j ships with Bolt TLS off and plain HTTP on [^ea-29][^ea-27].
+  - Memgraph, NebulaGraph, JanusGraph and FalkorDB (nopass Redis default user) also start without authentication [^ea-43][^eb-24][^eb-59][^ea-82].
+  - ArcadeDB's `OPTIONAL` TLS modes can send passwords in clear [^ec-11].
+  - ehgraph has no TLS at all [^ed-11].
+  
+  Only the managed services are TLS-only (Neptune, Cosmos DB) [^ed-36][^ed-48]. Client mTLS is available in Neo4j, JanusGraph, FalkorDB (via Redis) and GraphDB (Enterprise only) [^ea-29][^eb-58][^ea-86][^ec-58]. TigerGraph's mTLS arrives with 4.3.0, still at RC [^eb-44][^eb-30]. Client mTLS is absent or undocumented for Memgraph, NebulaGraph, Stardog, Neptune and Cosmos DB; ArcadeDB documents mTLS only for HA Raft, not client listeners [^ea-56][^eb-26][^ed-33][^ed-48][^ec-7].
+- **Wire performance.** Binary protocols are available from most self-hosted engines: Bolt, RESP with pipelining, GraphBinary and gRPC [^ea-30][^ea-87][^eb-58][^ec-13]. TigerGraph, GraphDB and Neptune Analytics are HTTP-only; Stardog is too, apart from its optional BI Server (MySQL wire, off by default) [^eb-43][^ec-36][^ec-38][^ed-34]. Cosmos DB is text GraphSON v2 only [^ed-37].
+  - ehgraph's measured ~40 ms Bolt stall was a `TCP_NODELAY` bug, fixed after our runs. The post-fix figure of 0.10 ms is project-published and was not re-measured in this evaluation [^ed-17][^ed-16].
+
+**Languages, library health and algorithms**
+
+| Product | Implementation language & runtime | Memory-safety profile | Engine & library health | Graph algorithms (OSS vs commercial) |
+|---|---|---|---|---|
+| **ehgraph** | Rust (native, Tokio async); Python/Shell for tooling only | Memory-safe Rust; unsafe seen only for libc::flock (partial check); 237 locked crates; no cargo-audit in CI; no advisories published | Active, pre-1.0: v0.1.0, no releases, not on crates.io; last push 2026-12-10 (Bolt TCP_NODELAY fix); uses official Neo4j drivers | None beyond shortestPath/allShortestPaths and variable-length paths; CALL procedures TODO; single Apache-2.0 edition; no algorithm roadmap [^ed-1][^ed-2][^ed-3][^ed-4][^ed-5][^ed-6][^ed-7][^ed-8][^ed-9][^ed-11][^ed-12][^ed-13][^ed-14][^ed-15][^ed-16][^ed-17] |
+| **Neo4j** | Java + Scala (JVM); Enterprise components closed-source | Memory-safe JVM; large Maven dependency tree; Trust Center disclosure route; no GitHub advisories | Active: monthly 2026.x tags (2026.11.0), 5.26.35 LTS patched; all official drivers, APOC, GDS, Kafka/Spark connectors released Oct-Dec 2026; neo4j-streams archived; HTTP API deprecated (Query API replaces it) | Separate GDS plugin: centrality, community, similarity, path finding, embeddings, link prediction, ML pipelines; Community capped at 4 cores and 3 models, Enterprise unlimited (licence key); no public roadmap found [^ea-1][^ea-2][^ea-3][^ea-4][^ea-5][^ea-6][^ea-7][^ea-8][^ea-9][^ea-10][^ea-11][^ea-12][^ea-13][^ea-14][^ea-15][^ea-16][^ea-19][^ea-20][^ea-21][^ea-22][^ea-23][^ea-24][^ea-25][^ea-26][^ea-27][^ea-28][^ea-29][^ea-30] |
+| **Memgraph** | C++ (native), Python and Rust for modules | Not memory-safe (C++); native modules can crash the server; no SECURITY.md, no GitHub advisories; FIPS image available | Active: v3.15.0 (2026-12-09), frequent releases; MAGE repo archived (merged into memgraph/memgraph from 3.8.0); mgcxx archived; pymgclient/mgclient/GQLAlchemy active; nodemgclient stale since 2023 | Built-in BFS/DFS/weighted and K shortest paths; MAGE modules: centrality, Louvain/Leiden, similarity, node2vec, GNN/TGN, cuGraph; dynamic (*_online) algorithms Enterprise-only; no public roadmap documented [^ea-31][^ea-32][^ea-33][^ea-34][^ea-35][^ea-36][^ea-37][^ea-38][^ea-39][^ea-40][^ea-41][^ea-42][^ea-43][^ea-44][^ea-50][^ea-51][^ea-52][^ea-53][^ea-54][^ea-55][^ea-56][^ea-57] |
+| **FalkorDB** | Rust (6.x engine) with C deps (GraphBLAS, LAGraph, RediSearch); 4.x line is C; Redis/Valkey module | Rust core memory-safe outside unsafe/FFI; C dependencies and host Redis/Valkey process; fuzzing in repo; no SECURITY.md, no GitHub advisories | Very active: 6.2.1 (Rust, 2026-11-24) and 4.24.0 (C, 2026-12-10) in parallel; clients active, Java/Rust clients pre-1.0; falkordb-rs-next-gen archived | Built-in algo.*: BFS, SPpath, SSpath, MSF (A* is listed in the docs but has not shipped in a release), PageRank, betweenness, harmonic, WCC, CDLP, MaxFlow; no edition split; Leiden/Louvain, A*, CCH being ported to 6.x (release notes) [^ea-58][^ea-59][^ea-60][^ea-61][^ea-62][^ea-63][^ea-64][^ea-65][^ea-66][^ea-67][^ea-68][^ea-69][^ea-72][^ea-73][^ea-79][^ea-80][^ea-81][^ea-82][^ea-83][^ea-84][^ea-85][^ea-86][^ea-87] |
+| **NebulaGraph** | C++ (native; fbthrift RPC) | C++: native memory control, no language-level memory safety; no published GitHub advisories | OSS stalled: last release 3.8.0 (2024-05-17), 5 commits since 2025; 3.x drivers last released Oct 2024; 5.x (Enterprise, gRPC) drivers active 2026; nebula-graph/nebula-storage archived | OSS: separate Spark GraphX nebula-algorithm (centrality, community, paths, Jaccard, Node2Vec), last release 2024; EE 5.x: built-in algorithms (not publicly inspectable) [^eb-1][^eb-3][^eb-4][^eb-5][^eb-6][^eb-7][^eb-9][^eb-10][^eb-11][^eb-12][^eb-19][^eb-20][^eb-21][^eb-22][^eb-23][^eb-24][^eb-25][^eb-26] |
+| **TigerGraph** | C++ core (GSE/GPE) plus bundled Kafka, ZooKeeper, etcd, Go, NGINX | C++ core, not publicly inspectable; large bundled third-party footprint; CVEs listed inline in release notes; remediation SLAs 30/90/180 days | Active: 4.2.7 LTS (2026-12-07), 4.3.0-rc2 (2026-10-20); pyTigerGraph 2.0.5, MCP and GraphRAG active; algorithm repo last release v3.9 (2023) | Separate open GSQL GDS library (50+; centrality, community, paths, similarity, link prediction, classification, FastRP); vector search in all editions; edition split for algorithms not documented [^eb-27][^eb-28][^eb-29][^eb-30][^eb-31][^eb-32][^eb-33][^eb-34][^eb-35][^eb-36][^eb-37][^eb-38][^eb-39][^eb-40][^eb-41][^eb-42][^eb-43][^eb-44] |
+| **JanusGraph** | Java (JVM; Gremlin Server) | Managed JVM (memory-safe language); large dependency tree (TinkerPop, Groovy, backend clients); no published GitHub advisories | Active but slow cadence: 1.2.0 (Oct 2026) after 1.1.0 (Nov 2024); TinkerPop 3.8.3 active; janusgraph-python/-dotnet last released Jan 2025; janusgraph-docker archived (moved into main repo) | No own library; TinkerPop OLAP vertex programs (PageRank, PeerPressure, ConnectedComponent, ShortestPath) via SparkGraphComputer; no similarity/embeddings/vector; no EE [^eb-5][^eb-45][^eb-46][^eb-47][^eb-48][^eb-49][^eb-50][^eb-51][^eb-52][^eb-53][^eb-54][^eb-56][^eb-57][^eb-58][^eb-59] |
+| **ArcadeDB** | Java (JVM); embeddable or server | JVM memory-safe; 65 GitHub advisories in Apr-Dec 2026 (7 critical, logic/auth flaws incl. unauthenticated Redis/Mongo wire access, Gremlin Groovy RCE); fixed by 26.12.1 | Active: 26.12.1 (8 Dec 2026), roughly monthly releases, daily commits; Python driver, Helm, docs active; only legacy arcade-data archived | Built in, single Apache-2.0 edition (no EE): ~70 algo.* procedures (pathfinding, centrality incl. PageRank, community, similarity/link prediction, Node2Vec/FastRP/GraphSAGE/HashGNN) plus CSR Graph OLAP engine; no public feature roadmap [^ec-1][^ec-2][^ec-3][^ec-4][^ec-5][^ec-6][^ec-7][^ec-8][^ec-9][^ec-10][^ec-11][^ec-12][^ec-13][^ec-14][^ec-15][^ec-16][^ec-17][^ec-18] |
+| **Stardog** | JVM (Java 21 since 12.0.0); closed source, internals not publicly inspectable | JVM memory-safe plus custom off-heap memory manager (not inspectable); large bundled dependency set (12.2.4 patched ZooKeeper, Netty, Undertow, Log4j, Jackson, Jena CVEs); no vendor advisory page found | Active: 12.2.4 (8 Dec 2026); pystardog 0.22.0 (Nov 2026), stardog.js v10.1.0 (Jul 2026), kube-stardog-stack v1.4.0 (Nov 2026); old helm-charts and graviton archived; ML deprecated (removal planned for 13) | In-engine SPARQL PATHS (shortest/all/cyclic); PageRank, label propagation, CC/SCC, triangle count only via separate Spark connector; similarity search deprecated; edition split not stated [^ec-19][^ec-20][^ec-21][^ec-22][^ec-23][^ec-24][^ec-25][^ec-26][^ec-27][^ec-28][^ec-29][^ec-30][^ec-31][^ec-32][^ec-33][^ec-34][^ec-35][^ec-36][^ec-37][^ec-38][^ec-39][^ec-40] |
+| **GraphDB** | Java (JVM, JDK 21 only for GraphDB 11); closed-source engine; open Workbench (JS/TS) and RDF4J fork | JVM memory-safe; on-heap page cache/entity pool (GC-sensitive); vendor CVE page; GDB-SA-2026-001 critical auth-secret derivation fixed in 11.5.2, MCP security-context flaw fixed in 11.5.3 | Active: 11.5.3 (17 Nov 2026), monthly patch cadence; GraphDB 12 docs not yet published; graphdb-helm v12.7.3 (Nov 2026); graphdb.js last release v4.0.0 (Aug 2025) but repo active; Solr connector deprecated, RDF Priming removed | Built-in plugins: path search (shortest/all/distance/cycle), RDF Rank, Random-Indexing similarity, experimental vector Retrieval connector; no community/centrality suite; edition for these not stated (Free limited to single core / 2 queries) [^ec-41][^ec-42][^ec-43][^ec-44][^ec-45][^ec-46][^ec-47][^ec-48][^ec-49][^ec-50][^ec-51][^ec-52][^ec-53][^ec-54][^ec-55][^ec-56][^ec-57][^ec-58][^ec-59][^ec-60][^ec-61][^ec-62][^ec-63][^ec-64][^ec-65] |
+| **Amazon Neptune (Database and Analytics)** | Not publicly disclosed (closed-source managed service) | Not publicly inspectable; AWS-patched, forced upgrades at engine EOL | Active: engine 1.5.0.1 (2026-11-12), TinkerPop 3.8 clients; neptune-gremlin-client v5.0.0 (2026-12-08), graph-explorer v3.3.2 (2026-11-10); gremlin-java-sigv4 archived/deprecated; JDBC driver stale since 2024-03 | Analytics: 25+ built-in (pathfinding, centrality, similarity, community, HNSW vector) as openCypher procedures; Database: none built in, Neptune ML (GNN, KG embeddings); managed only, no OSS/EE split [^ed-18][^ed-19][^ed-20][^ed-21][^ed-22][^ed-23][^ed-24][^ed-25][^ed-26][^ed-27][^ed-28][^ed-29][^ed-30][^ed-31][^ed-32][^ed-33][^ed-34][^ed-35][^ed-36] |
+| **Azure Cosmos DB for Apache Gremlin** | Not publicly disclosed (closed-source managed service) | Not publicly inspectable; Microsoft-patched, no user-visible engine versions | Service live, Gremlin surface frozen: drivers pinned to TinkerPop 3.4.13 (2022-01) vs 3.8.3 (2026-11); docs steer to Fabric Graph/NoSQL; gremcos, graph bulk-executor sample and Spark 2.4 connector archived | None built in; 'computer methods' via Spark connector; Fabric Graph (GQL) for analytics; no OSS/EE split [^ed-20][^ed-37][^ed-38][^ed-39][^ed-40][^ed-41][^ed-42][^ed-43][^ed-44][^ed-45][^ed-46][^ed-47][^ed-48] |
+
+**Extensibility and client protocols**
+
+| Product | Pluggability | Extension languages & isolation | Client protocols | Wire security | Wire performance |
+|---|---|---|---|---|---|
+| **ehgraph** | None: no UDF/procedures, fixed custom log storage, built-in bearer-token auth; embeddable as a Rust crate | No in-engine user code; embedded mode shares the host process | MCP JSON-RPC over HTTP; HTTP tools / POST /v1/cypher; Neo4j Query API v2 shape; Bolt 5.0/4.4 (optional) | No native TLS/mTLS on any listener; bearer tokens in plaintext; adequate only on loopback or behind a TLS proxy/mesh | Bolt binary and pipelined; HTTP/JSON request/response; Bolt ~40 ms stall (#33) fixed by PR #35 on 2026-12-10, after our measured image (not re-measured); Cypher writes still slow |
+| **Neo4j** | Java/JVM procedures and functions (JAR in plugins); Enterprise auth-plugin SPI; no pluggable storage, index or protocol backends | In-process in the server JVM, no sandbox; allowlist (default *) and 'unrestricted' opt-in only | Bolt (TCP/WebSocket, 7687); HTTP/HTTPS Query API (JSON); HTTP transactional API (deprecated) | Adequate when tls_level=REQUIRED, HTTP disabled, client_auth=REQUIRE where possible; concern: Bolt TLS off and plain HTTP on by default; Community has no RBAC | Binary PackStream with lazy streaming and driver pooling; HTTP/JSON slower (not measured); report: 0.30 ms point p50, 36,043 ops/s at 32 clients (probably client-limited) |
+| **Memgraph** | Query modules in C, C++, Python, Rust; external auth modules (Enterprise); three built-in storage modes; no pluggable storage or index backend | Query modules in-process, no sandbox (crash risk); auth modules out-of-process over pipes | Bolt 1/4.0/4.1/4.3/5.2 (TCP 7687); Bolt over WebSocket (plaintext only); Monitoring WebSocket (7444); Metrics HTTP (Enterprise) | Adequate when Bolt cert/key set (then plaintext refused), users created, monitoring port firewalled; concerns: plaintext and no auth by default, no Bolt mTLS, RBAC Enterprise-only | Binary Bolt, Neo4j drivers handle pooling/streaming; report: lowest arm64 point p50 (0.084 ms), 36,903 ops/s at 32 clients (amd64) |
+| **FalkorDB** | JavaScript UDFs (QuickJS, read-only); no pluggable storage, index or auth; host can load other Redis modules | UDFs in-process (embedded QuickJS, heap/stack caps); no sandbox statement; gate GRAPH.UDF via ACL | RESP (Redis/Valkey); Bolt: removed in 4.20.0; BOLT_PORT unused in 6.x (docs still say experimental) | Adequate when host runs TLS-only with tls-auth-clients yes, default user disabled, graph-scoped ACLs; concerns: plaintext and nopass default user, no LDAP/SSO | RESP with client pipelining; RESULTSET_SIZE cap 10,000 default; report: highest 32-client throughput (75,501 ops/s amd64) |
+| **NebulaGraph** | C++ .so UDFs (dlopen); fixed RocksDB storage; external Elasticsearch 7.x full-text; compiled-in auth types (password/ldap/cloud) | In-process, unsandboxed native UDFs in graphd (enable_udf default false in code, true in shipped conf) | fbthrift binary RPC (3.x); gRPC (5.x drivers); HTTP gateway (stale) | Adequate when enable_authorize=true and enable_ssl=true; defaults are plaintext and auth off; client-cert verification not documented on 3.8 SSL page | Binary RPC with session/connection pools; measured p99 at 32 clients highest of seven (62.0 ms amd64) |
+| **TigerGraph** | C++ query UDFs (admin-only install, source scanned); storage/index not pluggable; no custom auth plugin API | UDF process placement not documented; native code, no sandbox beyond source scan | REST++/GSQL over HTTP(S) via NGINX (14240/443); JDBC (over REST++) | Adequate on Enterprise/Savanna with auth + Nginx TLS (TLS 1.3 default); mTLS from 4.3.0, still RC (pyTigerGraph unsupported); Community has no TLS | HTTP/JSON; pyTigerGraph may be slower than direct REST; async client class; not benchmarked |
+| **JanusGraph** | Pluggable storage (Cassandra, ScyllaDB, HBase, Bigtable, BerkeleyDB JE) and index (Elasticsearch/OpenSearch, Solr, Lucene); TinkerPop Authenticator/Authorizer plugins; Groovy/Java extensions | In-process, unsandboxed by default: remote Groovy script execution; SimpleSandboxExtension optional and incomplete | Gremlin WebSocket (GraphBinary/GraphSON, 8182); Gremlin HTTP | Adequate with ssl.enabled=true (+needClientAuth), an authenticator, authorizer or sandbox; shipped config is plaintext, no auth, 0.0.0.0 | Binary GraphBinary over WebSocket with batched result streaming and client pools; measured 5,629 ops/s at 32 clients (amd64 M) |
+| **ArcadeDB** | UDFs in SQL/JS/openCypher/Java; Java server plugins (all wire protocols are plugins); no pluggable storage/index or auth backends documented | JS in-process but GraalVM-locked (no IO, no polyglot, needs updateSecurity); Java functions/plugins in-process, unsandboxed | HTTP/JSON; gRPC; Bolt v3-5.4; PostgreSQL wire; MongoDB wire; Redis RESP; MCP | Adequate when configured: >=26.12.1, unused plugins off, ssl.enabled, bolt/postgres ssl=REQUIRED, grpc/redis TLS on, ha.tls for Raft; all listeners plaintext by default, OPTIONAL modes leak credentials | Binary gRPC (HTTP/2 streaming) and Bolt available; report measured via HTTP/JSON (shortest path 0.53 ms p50 amd64) |
+| **Stardog** | Java SPARQL functions, aggregates, HTTP server services; SPARQL stored functions; JDBC drivers for virtual graphs; no pluggable storage/index/auth SPI documented | Java extensions loaded from server classpath, in-process, unsandboxed | HTTP (SPARQL protocol, admin, GraphQL; SNARL Java API over HTTP); BI Server MySQL wire protocol (off by default) | Adequate when configured: --require-ssl, BI server off or sslMode=REQUIRED, default admin/admin replaced; plaintext HTTP by default; client mTLS not documented | HTTP with streamed SPARQL results; no general-purpose binary protocol; not measured (licence) |
+| **GraphDB** | Java Plugin API, JavaScript SPARQL functions, connectors (Lucene/ChatGPT all editions; Elasticsearch/OpenSearch/Kafka EE); no pluggable storage or auth SPI documented | Java plugins loaded via service discovery into server (in-process, no sandbox documented); JS functions JVM-hosted, no sandbox documented | RDF4J REST / SPARQL 1.1 over HTTP; GraphQL over HTTP; JDBC (Calcite) over HTTP, read-only; MCP streamable HTTP; cluster Raft RPC/gRPC (7300) | Adequate when configured: >=11.5.2 with explicit graphdb.auth.token.secret, HTTPS on, security on, MCP anonymous access off; plaintext by default; X.509/mTLS Enterprise-only | HTTP only for clients with streamed SPARQL results; Free concurrency cap dominates; not measured (licence) |
+| **Amazon Neptune (Database and Analytics)** | None: no UDFs/procedures, no Gremlin lambdas or Groovy; storage, index and IAM auth fixed | No user code in engine (n/a) | Gremlin WebSocket (GraphBinary/GraphSON); Gremlin HTTPS REST; openCypher Bolt (TCP); openCypher HTTPS; SPARQL 1.1 HTTPS; Analytics ExecuteQuery HTTPS (openCypher only) | TLS-only (≥1.2, 1.3 from 1.3.2.0); adequate for production when IAM DB auth (SigV4) is enabled and access is VPC-restricted; no mTLS; IAM auth optional | Binary Bolt and GraphBinary over pooled long-lived connections; HTTPS/JSON per request; Bolt max 1,000 conns, 20-min idle close; Gremlin sessions 10 min; not measured |
+| **Azure Cosmos DB for Apache Gremlin** | None for Gremlin: no lambdas, no bytecode, no stored procedures/UDFs documented; storage, indexing, auth fixed | No user code in engine (n/a) | Gremlin Server protocol over WSS :443 (GraphSON v2 JSON only) | TLS-only (min 1.2, 1.3 enabled since 2025-03-31); account-key auth inside TLS; no mTLS, no per-user identity; adequate when keys are vaulted and rotated and private endpoints are used | Text JSON (GraphSON v2), no GraphBinary/bytecode; breadth-first execution; 30-min idle close; RU-metered; not measured |
+
+Full per-product detail, with sources, is in Section 4.2. All facts were checked against primary sources on 2026-12-11; closed-source internals are marked "not publicly inspectable".
+
+### 1.9 Overall findings, recommendations and headline measured results
 
 **Bottom line.** No single graph database is "best" across all workloads. The candidates divide into clear groups:
 
@@ -793,9 +880,9 @@ The right choice depends on four things:
    - It has one primary per instance; read replicas are planned but not built, and sharding is deferred [210][216].
    - It has no TLS on its listeners [212].
 
-   It is a candidate only for embedded or bounded topology workloads (for example cluster or network topology inside a platform). It is not a general-purpose replacement for any of the ranked products. Our own runs also surfaced two current weaknesses:
-   - its Bolt path adds about 40 ms per request because TCP_NODELAY is not set (tracked in noetl/ehgraph#33 [235]);
-   - single Cypher writes are currently much slower than the `graph.upsert` tool endpoint.
+   It is a candidate only for embedded or bounded topology workloads (for example cluster or network topology inside a platform). It is not a general-purpose replacement for any of the ranked products. Our own runs also surfaced two weaknesses:
+   - in the measured build, its Bolt path added about 40 ms per request because TCP_NODELAY was not set (noetl/ehgraph#33 [235]). PR #35 fixed this on `main` on 2026-12-10, after our runs; the project reports Bolt point-read p50 falling from about 41 ms to 0.10 ms. That figure is project-published and was not re-measured in this evaluation, and no release contains the fix yet [^ed-16][^ed-17][^ed-8];
+   - single Cypher writes are much slower than the `graph.upsert` tool endpoint; PR #35 does not address this [^ed-16].
 
 #### Headline measured results
 
@@ -1095,7 +1182,7 @@ The ehgraph image is multi-architecture, so its platform-specific digest differs
 
 ### 3.5 Per-workload results
 
-Latency cells show **p50 / p99 in ms**. Throughput is in elements or operations per second. ‡ ehgraph over Bolt is affected by a known defect (Section 3.9) and was run at size S only.
+Latency cells show **p50 / p99 in ms**. Throughput is in elements or operations per second. ‡ ehgraph over Bolt is affected by a defect in the measured build, fixed upstream after our runs but not re-measured (Section 3.9), and was run at size S only.
 
 **Bulk load (elements/s, higher is better)**
 
@@ -1198,7 +1285,7 @@ ehgraph (HTTP) writes go through the `graph.upsert` tool. ehgraph over Bolt send
 | Neo4j CE | n/a | n/a | n/a | n/a | n/a — Neo4j Community ships no graph algorithms (GDS is a separate plugin) |
 | Memgraph | 0.91 | 0.99 | 0.10 | 0.14 | damping 0.85; max_iterations 50; tolerance 1e-06 |
 | FalkorDB | 1.56 | 0.51 | 0.073 | 0.078 | note algo.pageRank accepts no damping/iteration/tolerance arguments; FalkorDB defaults used |
-| ArcadeDB | n/a | n/a | n/a | n/a | n/a — ArcadeDB ships no PageRank function |
+| ArcadeDB | n/a | n/a | n/a | n/a | n/a — not benchmarked; PageRank is available as `CALL algo.pagerank` [^ec-8][^ec-16] |
 | NebulaGraph | n/a | n/a | n/a | n/a | n/a — NebulaGraph PageRank needs the separate Spark-based nebula-algorithm |
 | JanusGraph | 93.2 | 143 | 12.2 | 16.9 | damping 0.85; iterations 50; tolerance n/a (fixed iteration count) |
 
@@ -1377,7 +1464,7 @@ Memory is cgroup anonymous RSS. The peak column is the cgroup's peak memory duri
 
 ### 3.9 ehgraph over Bolt (reported separately)
 
-ehgraph's optional Bolt listener was measured at size S on both hosts, using the official Neo4j Python driver and the same Cypher text as Neo4j. Its results reflect a **known defect**, not the engine. The listener does not set `TCP_NODELAY` and writes each Bolt message separately, so the client's delayed ACK stalls responses by about 40 ms. The project tracks this as noetl/ehgraph#33 [235].
+ehgraph's optional Bolt listener was measured at size S on both hosts, using the official Neo4j Python driver and the same Cypher text as Neo4j. Its results reflect a **defect in the measured build**, not the engine. That build's listener did not set `TCP_NODELAY` and wrote each Bolt message separately, so the client's delayed ACK stalled responses by about 40 ms (noetl/ehgraph#33 [235]). **The numbers below predate the fix.** Issue #33 was closed on 2026-12-10 by PR #35, which sets `TCP_NODELAY` on accepted sockets; the measured image `e709836` predates that merge [^ed-17][^ed-16][^ed-15]. The PR reports Bolt point-read p50 falling from about 41 ms to 0.10 ms (amd64 loopback, 2,000-node graph). That figure is project-published and was **not re-measured in this evaluation**; no release containing the fix exists yet [^ed-16][^ed-8].
 
 - **Read latency.** The median for every read workload was about 41–60 ms on both hosts. Through the HTTP endpoint, the same point reads took 0.24 ms (amd64) and 0.91 ms (arm64).
 - **Throughput.** The 32-client 1-hop throughput was 769 ops/s (amd64) and 763 ops/s (arm64), with the client almost idle (0.51 cores).
@@ -1399,7 +1486,7 @@ ehgraph's optional Bolt listener was measured at size S on both hosts, using the
   - Memgraph honoured damping, a 50-iteration cap and a 1e-6 tolerance.
   - JanusGraph's TinkerPop `pageRank()` ran a fixed 50 iterations.
   - FalkorDB's `algo.pageRank` accepts no parameters and used its own defaults.
-  - The wall times measure different amounts of work. ehgraph, Neo4j CE, ArcadeDB and NebulaGraph have no built-in PageRank.
+  - The wall times measure different amounts of work. ehgraph, Neo4j CE and NebulaGraph have no built-in PageRank. ArcadeDB has one (`CALL algo.pagerank`), but it was not benchmarked [^ec-8][^ec-16].
 - **Per-query timeouts are enforced differently.**
   - Neo4j, Memgraph, FalkorDB and JanusGraph cancel a timed-out query on the server.
   - ehgraph and NebulaGraph rely on the client giving up, so the server may keep working on an abandoned query.
@@ -1407,7 +1494,7 @@ ehgraph's optional Bolt listener was measured at size S on both hosts, using the
   - No query timed out in the runs reported here.
 - **Memgraph and ArcadeDB had a global 30-second server timeout.** It also applied to load batches and, for Memgraph, to PageRank. No failures resulted.
 - **Idiomatic queries differ.** Semantics were fixed, but each engine used its normal syntax: Cypher `WITH DISTINCT`, Memgraph `*BFS`, nGQL `GO … STEPS`, ArcadeDB `TRAVERSE`, Gremlin `repeat()`. The correctness checks confirm that all returned the same answers.
-- **ehgraph over Bolt** was measured separately. It is impaired by noetl/ehgraph#33 [235], and its shortest-path workload was incomplete (8 errors per host).
+- **ehgraph over Bolt** was measured separately. The measured build is impaired by noetl/ehgraph#33 [235], fixed after our runs by PR #35 (not re-measured) [^ed-16], and its shortest-path workload was incomplete (8 errors per host).
 - **One run per configuration.** Run-to-run variance was not measured. Treat small differences as ties.
 
 ### 3.11 Limitations and next steps
@@ -1433,6 +1520,8 @@ ehgraph's optional Bolt listener was measured at size S on both hosts, using the
 
 ## 4. Comparison matrix
 
+### 4.1 Architecture, scaling and licensing matrix
+
 Key: **EE** = Enterprise/commercial edition, **CE** = Community/free edition, **OSS** = open source.
 
 | Product | Model & query languages | Architecture | Sharding / partitioning | Replication / HA | Licence | Managed offering | Kubernetes |
@@ -1444,11 +1533,890 @@ Key: **EE** = Enterprise/commercial edition, **CE** = Community/free edition, **
 | **FalkorDB** | Property graph on sparse matrices (GraphBLAS); openCypher; Redis/Valkey module [90] | Single process inside Redis/Valkey [92] | No single-graph sharding; a cluster spreads *different* graphs [93] | Async Redis replication; failover via Sentinel or Cluster [92][96] | SSPLv1 or AGPLv3 [102] | FalkorDB Cloud [98] | Redis Helm charts; KubeBlocks operator [100][101] |
 | **Stardog** | RDF; SPARQL, GraphQL; virtual graphs; reasoning [106][107] | HA cluster (Coordinator and Participants plus ZooKeeper) [109] | None ("no sharding") [109] | Synchronous full replication; geo replicas (EE) [109][110][113] | Proprietary; free tier restricted [113][118] | Stardog Cloud [119] | Helm chart (`kube-stardog-stack`) [116] |
 | **JanusGraph** | Property graph; Gremlin (Apache TinkerPop) [139] | Graph layer over Cassandra, ScyllaDB, HBase, Bigtable or BerkeleyDB, plus Elasticsearch, OpenSearch, Solr or Lucene index [140] | Inherited from the storage backend; random partitioning by default [141] | Inherited from the backend (e.g. Cassandra replication factor) [143] | Apache 2.0 [149] | None first-party; self-run on managed backends [151] | Docker image; no official Helm chart or operator found |
-| **ArcadeDB** | Multi-model; SQL, Cypher, Gremlin, GraphQL, MongoDB, Redis; Bolt and PostgreSQL wire protocols [154][155] | Embedded or server; HA via Apache Ratis (Raft) [157] | None for graph data (full copy per node) [158] | Raft leader plus replicas; automatic failover [157] | Apache 2.0, no enterprise edition [164] | None (AWS Marketplace machine image) [156] | Official Helm chart [162] |
+| **ArcadeDB** | Multi-model; SQL, Cypher, Gremlin, GraphQL, MongoDB, Redis; Bolt, PostgreSQL, MongoDB and Redis RESP wire protocols [154][155][^ec-7] | Embedded or server; HA via Apache Ratis (Raft) [157] | None for graph data (full copy per node) [158] | Raft leader plus replicas; automatic failover [157] | Apache 2.0, no enterprise edition [164] | None (AWS Marketplace machine image) [156] | Official Helm chart [162] |
 | **Cosmos DB Gremlin** | Property graph; Gremlin subset (TinkerPop 3.4-era drivers) [170] | Managed; RU-based partitioned containers [171] | Partition key required; 20 GB per logical partition [171][172] | Multi-region including multi-region writes [176] | Commercial (consumption) [175] | Managed only | n/a |
 | **Amazon Neptune** | Property graph (Gremlin, openCypher) and RDF (SPARQL); Analytics: openCypher, algorithms, vectors [185][188] | Managed; one writer plus up to 15 read replicas on shared storage [185] | None (storage up to 128 TiB) [190] | Multi-AZ failover; Global Database (up to 5 secondary regions) [194][191] | Commercial (consumption) [203] | Managed only | n/a |
 | **GraphDB** | RDF 1.1, SPARQL 1.1, RDF-star; reasoning; GraphQL [123][136] | Single node (Free); Raft cluster (EE) [124] | None documented (replication only) [124] | Raft leader/followers; multi-region secondary clusters (EE) [124][125] | Proprietary: Free and Enterprise [130] | SaaS on AWS and Azure marketplaces [123] | Official Helm chart [133] |
 | **ehgraph** | Labeled property graph (one label per node); openCypher subset; MCP/HTTP tools; optional Bolt [212][219] | Single process; append-only log, in-memory graph; also embeddable [211][218] | Deferred by design [216] | None today; replicas and warm standby not built [210][216] | Apache 2.0 [209] | None | Plain StatefulSet manifests, `replicas: 1`; no Helm chart [211][214] |
+
+
+### 4.2 Engineering, extensibility and client protocols (per product)
+
+For each product: implementation language and runtime (with performance and security trade-offs), library and feature health, graph algorithms (available and planned), extensibility (plug-in points and isolation), and client protocols (security and performance). Sources accessed 2026-12-11.
+
+#### ehgraph
+
+**Language and runtime.** GitHub reports the repository as Rust (980,791 bytes), Python (125,491), Shell (105,260) and Dockerfile (3,403) [^ed-1]. The Python and Shell code is benchmark and operations tooling; the engine is a Rust workspace of eight crates (edition 2021, `rust-version = "1.83"`) on the Tokio async runtime with the axum HTTP stack [^ed-2]. It runs as one native process or embedded in a host process [^ed-3]. There is no garbage collector and no JIT warm-up. The trade-off sits elsewhere: the whole graph of every namespace is kept in memory, and the report measured the highest data-driven RSS of the seven engines (Section 3.8; §5.12). Memory safety: safe Rust by default. `unsafe` appears in `lock.rs` for the `libc::flock` data-directory lock [^ed-4]. We did not audit every file. Supply chain: 237 crates in `Cargo.lock` [^ed-5]. Direct dependencies include Arrow 53, Tokio, axum, `ureq` with TLS (for the backup client) and `jsonwebtoken` [^ed-2]. CI runs `cargo fmt`, `clippy -D warnings` and `cargo test` only; no `cargo audit`/`cargo deny` step is configured [^ed-6]. The repository lists no published security advisories [^ed-7].
+
+**Library and feature health.** Workspace version 0.1.0, `publish = false` (not on crates.io) [^ed-2]. There are no GitHub releases [^ed-8]. The repository is not archived; the last push was 2026-12-10 [^ed-9]. The latest commits (2026-12-10) are the evaluation harness and the Bolt `TCP_NODELAY` fix [^ed-10]. ehgraph has no own drivers. It relies on the official Neo4j drivers over Bolt and on plain HTTP/MCP clients [^ed-11][^ed-12]. Health verdict: active, single-project, pre-1.0, no release cadence.
+
+**Algorithms.** No algorithm library. Built in are only `shortestPath` / `allShortestPaths` (one relationship pattern) and variable-length paths in Cypher [^ed-11]. `CALL` procedures are "❌ TODO" [^ed-11]. No centrality, community, similarity, embedding or vector features are documented. One Apache-2.0 codebase; no OSS/EE split [^ed-9]. Roadmap: the wiki lists GQL syntax (`ANY SHORTEST`, quantified paths), subqueries, Bolt TLS and read replicas [^ed-13][^ed-11]. No graph-algorithm roadmap is documented.
+
+**Extensibility.** No UDF, procedure or plugin mechanism (`CALL` is not supported) [^ed-11]. Storage is a fixed custom change log with Arrow IPC snapshots; it is not pluggable (§5.12). Auth is built in (static bearer tokens with namespace grants); no auth plugin interface is documented [^ed-14]. Backup targets are a filesystem prefix or GCS, configured, not plugged in [^ed-14]. The extension model is the reverse: a Rust host embeds the engine as a crate, and the host can bind the Bolt listener itself (`ehgraph::bolt::serve`) [^ed-11][^ed-3]. Embedded mode shares the host's address space, so the host's own safety applies. Security implication: there is no in-database code execution surface.
+
+**Client protocols.**
+
+| Protocol | Encoding | TLS | Auth |
+|---|---|---|---|
+| MCP (`POST /mcp`, JSON-RPC 2.0) | HTTP/JSON | Not documented on the listener | Bearer token [^ed-12] |
+| HTTP tools (`POST /v1/tools/{tool}`), `POST /v1/cypher`, Neo4j Query API v2 shape (`/db/{ns}/query/v2`) | HTTP/JSON | Not documented on the listener | Bearer token [^ed-12] |
+| Bolt 5.0 / 4.4 (off unless `[bolt]` is set) | Binary PackStream | **None**: "plaintext: loopback, or put TLS in front"; TLS is "❌ TARGET" | `HELLO` credentials mapped to an ehgraph token [^ed-11][^ed-15] |
+
+- **Security.** No native TLS or mTLS on any listener [^ed-11]. Plaintext is the only mode, so tokens cross the wire in clear unless a TLS proxy or loopback is used. The Bolt listener has no routing (`bolt://` only) [^ed-11]. Verdict: **adequate for production only on loopback or behind a TLS-terminating proxy or service-mesh mTLS**, with tokens kept out of plaintext networks. This matches §1.3.
+- **Performance.** Bolt is a binary, pipelined protocol; the Neo4j Python driver pipelines RUN+PULL [^ed-16]. HTTP/MCP are JSON request/response. The report's Bolt figures (41–60 ms medians, Section 3.9) came from noetl/ehgraph#33: the listener did not set `TCP_NODELAY`, so Nagle plus delayed ACK added about 40 ms per request [^ed-17]. **#33 was closed on 2026-12-10 by PR #35**, merged the same day, which calls `set_nodelay(true)` after `accept()` [^ed-17][^ed-16]. The PR reports Bolt point-read p50 falling from about 41 ms to 0.10 ms on amd64 loopback (project-published; 2,000-node graph, not our harness) [^ed-16]. The fix is in `bolt.rs` on `main` [^ed-15]. It is not in a release (there are none) [^ed-8], and it postdates the measured image `e709836`. Our Bolt numbers therefore describe the pre-fix build. The slow single Cypher write (~240 ms) is "not addressed" by PR #35 [^ed-16].
+
+#### Neo4j
+
+**Language and runtime.**
+- The public `neo4j/neo4j` repository is Java (70.0 % of bytes) and Scala (29.2 %) by GitHub's language count [^ea-1]. It builds with JDK 21. It holds Community Edition only. Enterprise Edition "includes additional closed-source components _not available in this repository_" [^ea-2]. Enterprise internals are therefore not publicly inspectable.
+- Runtime: one JVM process. Memory is split into the JVM heap, which is "managed automatically by a garbage collector", and off-heap native memory, including the page cache (`server.memory.pagecache.size`) [^ea-3].
+- Performance trade-off: the docs recommend setting the initial and maximum heap to the same value "to avoid unwanted full garbage collection pauses" [^ea-3]. Heap and page cache are reserved up front. That matches the report's footprint: at M, 3,635 MiB of the 3,824 MiB RSS was already resident when idle (§3.8, §5.3). JIT warm-up applies (JVM). We found no Neo4j-published warm-up figure.
+- Security trade-off: Java is memory-safe, except for off-heap and native code paths. The engine pulls in a large Maven dependency tree (for example the Scala 2.13 runtime and snappy-java, declared in `pom.xml`) [^ea-2], so supply-chain exposure follows JVM library CVEs. Neo4j runs a Trust Center with a "Responsible Disclosure" route and a "Trust Center Updates" feed that lists security statements on third-party CVEs [^ea-4]. The GitHub repository publishes no security advisories (0 as of 2026-12-11) [^ea-5].
+
+**Library and feature health.**
+- Engine: active. The latest calendar release tag is `2026.11.0`, with its tag commit dated 2026-12-08. Monthly tags run from `2026.08.0` through `2026.11.0` [^ea-6]. The 5.26 LTS line is still patched: `5.26.35`, tag commit dated 2026-12-03 [^ea-6]. The default branch was pushed on 2026-12-10 [^ea-7].
+- Official drivers and connectors are all active:
+
+  | Component | Latest release | Date | Status |
+  |---|---|---|---|
+  | Java driver | 6.4.0 | 2026-12-07 | active [^ea-8] |
+  | Python driver | 6.4.1 | 2026-10-15 | active [^ea-9] |
+  | JavaScript driver | 6.3.2 | 2026-11-11 | active [^ea-10] |
+  | Go driver | v6.4.0 | 2026-10-29 | active [^ea-11] |
+  | .NET driver | 6.5.1 | 2026-11-04 | active [^ea-12] |
+  | APOC (core) | 2026.11.0 | 2026-12-10 | active [^ea-13] |
+  | Graph Data Science | 2026.11.0 | 2026-12-11 | active [^ea-14] |
+  | Kafka Connector | 5.6.1 | 2026-12-04 | active [^ea-15] |
+  | Spark Connector | 6.2.0 | 2026-11-20 | active [^ea-16] |
+  | GraphRAG (Python) | 1.24.0 | 2026-11-10 | active [^ea-17] |
+  | Helm charts | 2026.11.0 | 2026-12-11 | active [^ea-18] |
+
+- Archived: `neo4j-contrib/neo4j-streams`, the older Kafka integration, is archived on GitHub. Its last release was 5.0.12 on 2025-09-15 [^ea-19]. The Kafka Connector above is the maintained path [^ea-15].
+- HTTP API: "Deprecated in 5.26" and "replaced by the Query API" [^ea-20].
+
+**Algorithms.**
+- Separate suite: Graph Data Science (GDS), a plugin of "parallel versions of common graph algorithms, exposed as Cypher procedures", with ML pipelines [^ea-21].
+- Categories: centrality, community detection, similarity, path finding, DAG algorithms, node embeddings, topological link prediction, and the Pregel API [^ea-22].
+- Edition split: GDS Community "limits the concurrency to maximum 4 CPU cores" and the model catalog to 3 models. GDS Enterprise lifts both limits and "requires a license key" [^ea-21].
+- The engine has built-in `shortestPath` and vector indexes (§5.3), but no PageRank-class algorithms without GDS. The report measured no PageRank for Neo4j Community (§5.3).
+- Roadmap: none found in the GDS docs [^ea-21].
+
+**Extensibility.**
+- User-defined procedures and functions in Java or "other JVM programming languages", deployed as JAR files in the `plugins` directory [^ea-23]. Procedure modes are `READ`, `WRITE`, `SCHEMA` and `DBMS` [^ea-23].
+- Isolation: in-process in the server JVM. The docs describe no sandbox. The controls are an allowlist (`dbms.security.procedures.allowlist`, default `*`, which loads all JARs in `plugins`) and the `dbms.security.procedures.unrestricted` opt-in for extensions that use internal APIs [^ea-24]. A faulty or malicious plugin can therefore reach everything the server process can.
+- Custom auth plugins: an Enterprise SPI (`AuthenticationPlugin`, `AuthorizationPlugin`, `AuthPlugin`) [^ea-25].
+- Pluggable storage, index or protocol backends: none documented. Store formats (`block`, `aligned`) are engine-internal choices (§5.3).
+
+**Client protocols.**
+- Bolt: binary, PackStream-typed, over TCP or WebSocket, port 7687 [^ea-26][^ea-27].
+- HTTP/HTTPS: Query API (JSON, since 5.19, on by default) and the deprecated transactional HTTP API, ports 7474 and 7473 [^ea-20][^ea-28]. The HTTPS connector is disabled by default [^ea-27].
+- Security:
+  - Bolt TLS is set by `server.bolt.tls_level` (`DISABLED`/`OPTIONAL`/`REQUIRED`). The default is `DISABLED`: "Bolt connector is enabled by default but its encryption is disabled" [^ea-29].
+  - mTLS: `client_auth` defaults to `OPTIONAL` for Bolt and HTTPS and to `REQUIRE` for cluster and backup [^ea-29].
+  - TLS covers Bolt, HTTPS, cluster (6000/7000/7688) and backup (6362) [^ea-29].
+  - Plain HTTP on 7474 is enabled by default [^ea-27].
+  - Verdict: adequate for production when configured with `tls_level=REQUIRED`, HTTP disabled (HTTPS only), `client_auth=REQUIRE` where clients have certificates, and Enterprise for RBAC. Community has no roles: every user is effectively admin (§1.3).
+- Performance:
+  - Bolt is binary and streams records lazily. The driver's fetch size bounds memory, and parallelism is "limited by the number of available connections" in the driver pool [^ea-30].
+  - HTTP/JSON adds encoding overhead, but we did not measure it.
+  - The report's Bolt numbers are 0.30 ms point and 0.37 ms 1-hop p50 (amd64, M), and 36,043 ops/s at 32 clients, probably client-limited (§3.7, §5.3).
+
+#### Memgraph
+
+**Language and runtime.**
+- `memgraph/memgraph` is C++ (66.6 % of bytes) with Python (18.1 %) and a small Rust share (0.7 %) by GitHub's count [^ea-31]. It runs as one native process. No JVM or GC pauses. Memory is allocated through jemalloc. The instance cap is `--memory-limit` (MiB), with per-query `QUERY MEMORY` and per-procedure `PROCEDURE MEMORY` limits. MVCC deltas are freed by storage GC every `--storage-gc-cycle-sec` (30 s default) [^ea-32].
+- Performance trade-off: no JIT warm-up and a small idle footprint. The report measured 527 MiB idle and 811 MiB RSS after load at M (§3.8, §5.4). The whole graph must fit in RAM in the default `IN_MEMORY_TRANSACTIONAL` mode (§5.4).
+- Security trade-off: C++ is not memory-safe. Memory-corruption bugs are possible in the engine and in native query modules. The docs warn that unhandled C++ exceptions "can crash the Memgraph instance" [^ea-33]. The repository has no `SECURITY.md` ("This project has not set up a SECURITY.md file yet") [^ea-34]. It publishes no GitHub security advisories (0 as of 2026-12-11) [^ea-35]. A FIPS Docker image exists (v3.14.0 notes) [^ea-36].
+
+**Library and feature health.**
+- Engine: active. The latest release is v3.15.0, "December 9th, 2026" in the docs release notes [^ea-37]. It is a git tag without a GitHub release object; the last GitHub release is v3.14.0 on 2026-10-21, after v3.13.1 and v3.13.2 in September and October 2026 [^ea-36]. The last commit on `master` is 2026-12-10 [^ea-38]. The report benchmarked 3.9.0 (§3.2). v3.14.0 has breaking changes, for example "Custom C++ query modules need to be recompiled" [^ea-36].
+- Consolidation and archived repositories:
+  - `memgraph/mage` (algorithm library) is **archived**. "The further development continues under https://github.com/memgraph/memgraph" [^ea-39]. The docs say "As of version 3.8.0, the MAGE repository is now part of the Memgraph GitHub repository" [^ea-40].
+  - `memgraph/mgcxx` (C++ text-search bindings) is also **archived**; its last release was v0.0.10 on 2025-09-10 [^ea-41].
+- Drivers: Memgraph speaks Bolt, and its quick-start guides use the Neo4j drivers, for example `pip install neo4j` for Python [^ea-42][^ea-43]. Memgraph's own client libraries:
+
+  | Component | Latest release | Date | Status |
+  |---|---|---|---|
+  | pymgclient (Python) | v1.6.0 | 2026-07-20 | active (pushed 2026-12-11) [^ea-44] |
+  | mgclient (C) | v1.8.0 | 2026-07-22 | active [^ea-45] |
+  | rsmgclient (Rust) | v3.1.0 | 2026-07-03 | maintained (last push 2026-07-10) [^ea-46] |
+  | GQLAlchemy (Python OGM) | 1.10.0 | 2026-07-22 | active [^ea-47] |
+  | mgconsole (CLI) | v1.7.3 | 2026-11-19 | active [^ea-48] |
+  | Helm charts | memgraph-high-availability-1.5.0 | 2026-12-09 | active [^ea-49] |
+  | nodemgclient (Node.js) | v0.1.3 | 2023-02-26 | **stale**: no push since 2023-07-19; not archived [^ea-50] |
+
+**Algorithms.**
+- Built-in: deep-path traversal (BFS, DFS, weighted shortest path, all shortest paths, K shortest paths) "are built-in deep path traversal algorithms" [^ea-40].
+- MAGE query modules, shipped in the `memgraph-mage` image, add [^ea-51]:
+  - centrality: betweenness, degree, Katz, PageRank;
+  - community: Louvain, Leiden;
+  - similarity: `node_similarity`;
+  - embeddings: node2vec;
+  - GNN: `gnn_link_prediction`, `gnn_node_classification`, temporal graph networks;
+  - GPU: NVIDIA cuGraph integration.
+- Vector search is built in on USearch [^ea-52].
+- Edition split: "From Memgraph 3.0, dynamic graph algorithms became a part of the Memgraph Enterprise license." These are the `*_online` variants [^ea-51]. No other algorithm is marked Enterprise on that page [^ea-51].
+- The report measured PageRank at 0.91 s at M (amd64) (§5.4).
+- Roadmap: no public roadmap documented.
+
+**Extensibility.**
+- Query modules (procedures and functions) in C, C++, Python and Rust, as `*.so` or `*.py` files [^ea-53].
+- Isolation: native modules run inside the Memgraph process and share its resources. C++ exceptions and Rust panics "can still crash Memgraph" [^ea-33][^ea-54]. Python modules use the `mgp` API, "a wrapper around the C API" [^ea-53]. No sandbox is documented for any module language [^ea-53]. Treat module deployment as code deployment into the database process.
+- Auth modules (Enterprise): external executables in "any programming language". Memgraph runs each as a separate process over pipes with JSON messages. LDAP, SAML, OIDC and Kerberos modules are shipped [^ea-55]. This is the one out-of-process extension point.
+- Storage: three built-in modes (two in-memory, one experimental RocksDB on-disk). Not a pluggable backend API [^ea-32]. Index backends (e.g. USearch for vectors) are built in, not pluggable [^ea-52].
+
+**Client protocols.**
+- Bolt: binary, versions 1, 4.0, 4.1, 4.3 and 5.2, port 7687 [^ea-42]. Bolt over WebSocket is also served on the Bolt port, but not once SSL is enabled ("the Bolt port doesn't accept WebSocket connections") [^ea-56].
+- Monitoring WebSocket (logs) on 7444, and an Enterprise metrics HTTP endpoint [^ea-57].
+- No HTTP query API is documented [^ea-42].
+- Security:
+  - Bolt TLS via `--bolt-cert-file`/`--bolt-key-file`. Once set, "you cannot establish an insecure connection" [^ea-56]. Default is plaintext; the quick start connects "no AUTH by default" [^ea-43].
+  - Hot reload: `RELOAD BOLT_SERVER TLS` [^ea-56].
+  - Bolt mTLS (client certificates): not documented [^ea-56], consistent with §1.3.
+  - Verdict: adequate for production when TLS certificates are set, users are created (otherwise there is no auth), and the monitoring port is firewalled. RBAC needs Enterprise (§1.3). Missing Bolt mTLS is a gap for zero-trust designs.
+- Performance:
+  - Bolt is binary with streaming pulls. With the Neo4j drivers, pooling is done by the driver [^ea-43][^ea-30].
+  - The report measured the lowest arm64 point-read median (0.084 ms) and 36,903 ops/s at 32 clients on amd64 (§5.4).
+
+#### FalkorDB
+
+**Language and runtime.**
+- Since 6.0 the engine is Rust: "FalkorDB 6.0 is the first release of the new FalkorDB engine, written in Rust. It replaces the C engine that shipped in every 4.x release" [^ea-58]. The `main` branch is Rust (45.2 % of bytes), Python (37.4 %, tests), Gherkin (10.0 %) and C (6.2 %) by GitHub's count [^ea-59]. The README calls it "the Rust implementation of FalkorDB", built as a Redis module, "using GraphBLAS sparse matrices" [^ea-60].
+- The 4.x C engine is still maintained in parallel. 4.22.6 (benchmarked in §3) and 4.24.0 (2026-12-10) are 4.x releases [^ea-61].
+- Runtime: a shared library loaded into a Redis or Valkey server process (§5.5). No GC; memory comes from the host server's allocator. Limits include `QUERY_MEM_CAPACITY` and a QuickJS heap cap (`JS_HEAP_SIZE`, 256 MB) for UDFs. `THREAD_COUNT` defaults to the number of logical cores [^ea-62].
+- Performance trade-off: no warm-up and a very small footprint. The report measured 164 MiB RSS at M on amd64 (§3.8, §5.5).
+- Security trade-off:
+  - The Rust core is memory-safe outside `unsafe`/FFI. It links C libraries as git submodules: GraphBLAS, LAGraph, and a FalkorDB fork of RediSearch [^ea-63].
+  - The crate is built against the Redis module API through `valkey-module`. CI enforces Clippy lints [^ea-64]. The repository also carries `fuzz` and `proofs` directories [^ea-63].
+  - 6.0 notes one hardening fix: `GRAPH.BULK` no longer pre-reserves client-declared memory, so "a malicious count can't exhaust the server's memory" [^ea-58].
+  - No `SECURITY.md` was found at the repository root (404) [^ea-63]. The repository publishes no GitHub security advisories (0 as of 2026-12-11) [^ea-65].
+  - The server-side attack surface also includes the Redis/Valkey server itself.
+
+**Library and feature health.**
+- Engine: very active, with two lines.
+  - 6.x (Rust): v6.0.0 on 2026-09-29, then v6.2.1 on 2026-11-24.
+  - 4.x (C): v4.22.x through v4.24.0 on 2026-12-10 [^ea-61]. 4.24.0 "speaks effects v3, the replication format of FalkorDB 6.4" [^ea-66].
+  - Last commit on `main`: 2026-12-09 [^ea-67].
+  - Do not mix 4.x and 6.0 nodes in one replication group [^ea-58].
+- Archived: `FalkorDB/falkordb-rs-next-gen`, the Rust rewrite's former repository, is archived (last push 2026-07-29) [^ea-68]. 6.0 publishes no Alpine, RHEL 8 or macOS builds ("6.0 does not publish those yet") [^ea-58].
+- Official clients and tools [^ea-69]:
+
+  | Component | Latest release | Date | Status |
+  |---|---|---|---|
+  | falkordb-py | v1.8.2 | 2026-11-11 | active [^ea-70] |
+  | falkordb-ts | 7.1.1 | 2026-11-27 | active [^ea-71] |
+  | JFalkorDB (Java) | v0.19.0 | 2026-12-07 | active [^ea-72] |
+  | falkordb-rs (Rust client) | v0.12.0 | 2026-12-07 | active [^ea-73] |
+  | falkordb-go | v2.2.1 | 2026-11-18 | active [^ea-74] |
+  | NFalkorDB (.NET) | v1.2.0 | 2026-08-16 | active (pushed 2026-12-10) [^ea-75] |
+  | GraphRAG-SDK | v1.7.1 | 2026-12-02 | active [^ea-76] |
+  | FalkorDB Browser | v2.9.3 | 2026-12-07 | active [^ea-77] |
+  | MCP server | v1.3.0 | 2026-07-01 | active (pushed 2026-12-11) [^ea-78] |
+
+- Client versions are still pre-1.0 for Java and Rust [^ea-72][^ea-73].
+
+**Algorithms.**
+- Built in, called as `CALL algo.<name>()` [^ea-79]:
+  - pathfinding: BFS, SPpath, SSpath, A*, MSF;
+  - centrality: PageRank, betweenness, harmonic;
+  - community: WCC, CDLP;
+  - network flow: MaxFlow.
+- No separate suite and no edition split are documented [^ea-79].
+- Vector, full-text and range indexes are built in. Full-text indexes "leverage RediSearch capabilities" [^ea-80].
+- Similarity algorithms, node embeddings and GNNs: not documented as built-in algorithms [^ea-79].
+- Published roadmap (6.0 release notes): A* with k-shortest variant, Customizable Contraction Hierarchies, and Leiden/Louvain community detection "have not shipped in any release" and "are being ported to the new engine" [^ea-58]. The docs already list A* and CCH [^ea-79][^ea-80], so check the engine version before relying on them.
+- The report measured PageRank at 1.56 s at M (4.22.6, default parameters) (§5.5).
+
+**Extensibility.**
+- UDFs in JavaScript (`GRAPH.UDF LOAD/LIST/DELETE/FLUSH`) [^ea-81], run on an embedded QuickJS engine bounded by `JS_HEAP_SIZE` and `JS_STACK_SIZE` [^ea-62]. "UDFs are not allowed to modify the graph in any way" [^ea-81].
+- Isolation: the interpreter runs in the server process. The docs state no further sandbox guarantees [^ea-81]. Treat UDF loading as privileged and restrict `GRAPH.UDF` through Redis ACLs [^ea-82].
+- Storage and index backends are not pluggable. Storage is GraphBLAS matrices; full-text search is RediSearch [^ea-60][^ea-80].
+- Auth is the host server's Redis ACL system. There is no FalkorDB auth-plugin API [^ea-82].
+- The host (Redis/Valkey) can load other modules into the same process. That is the only "plugin" model, and it is unsandboxed (§5.5).
+
+**Client protocols.**
+- RESP (Redis protocol): the primary and, on current releases, the only implemented protocol.
+- Bolt: **removed.**
+  - The docs still describe "experimental support for querying using BOLT drivers", enabled with `BOLT_PORT` (default -1, disabled) [^ea-83][^ea-62].
+  - But the 4.20.0 release notes (2026-07-13) list "remove bolt support" [^ea-84].
+  - In the 6.x source, `BOLT_PORT` is "accepted and unused" [^ea-85].
+  - The report's §3 FalkorDB runs used RESP (plain Redis) (§1.3).
+- Security:
+  - TLS and mTLS come from the host server (`tls-port`, `tls-auth-clients`, `tls-replication`, `tls-cluster`) [^ea-86].
+  - Auth is Redis `AUTH`/ACL. The default user is `nopass` unless configured [^ea-82].
+  - RESP has no built-in transport security. Plaintext is the default.
+  - Verdict: adequate for production when the host runs TLS-only (`port 0`, `tls-port`, `tls-auth-clients yes`), the default user is disabled, and graph-scoped ACL users are used (§1.3). No LDAP/SSO (§1.3).
+- Performance:
+  - RESP supports client pipelining: several commands are sent without waiting for each reply [^ea-87].
+  - Result sets are capped by `RESULTSET_SIZE` (10,000 by default) [^ea-62].
+  - Client pooling is the Redis client library's job.
+  - The report measured the highest 32-client throughput (75,501 ops/s amd64) with the lowest client CPU (9.30 cores) (§3.7, §5.5).
+
+#### NebulaGraph
+
+Scope: open-source 3.8.x (what the report benchmarked). The closed Enterprise 5.x line is noted where its public artefacts (drivers) differ. Enterprise 5.x internals are not publicly inspectable.
+
+**Language and runtime.**
+- The `vesoft-inc/nebula` repository is C++ 65.9 %, Gherkin 28.3 % (test features), Python 2.7 %, CMake 1.4 %, Yacc 0.9 % by GitHub byte count [^eb-1]. It compiles to native binaries (`graphd`, `metad`, `storaged`); building needs g++ ≥ 8.5.0 and CMake ≥ 3.14.0 [^eb-2]. Services and clients talk over fbthrift RPC; the IDL files are `common`, `graph`, `meta`, `raftex` and `storage.thrift` [^eb-3].
+- Performance: no GC and no JVM warm-up. Memory is bounded by a built-in memory tracker (`memory_tracker_limit_ratio`, default 0.8, plus periodic memory purge) [^eb-4]. The vendor sizes production nodes at 48 cores, 256 GB RAM and NVMe SSD [^eb-2]. The report measured 320 MiB RSS at size M (§3.8).
+- Security: C++ offers native memory control but no language-level memory safety; CISA and partner agencies recommend memory-safe languages to remove this class of bug [^eb-5]. The repository has no published GitHub security advisories [^eb-6]. Supply chain: a C++ third-party toolchain plus RocksDB-based storage; no SBOM or vendor security-bulletin page was found.
+
+**Library and feature health.**
+- Core: latest open-source release is v3.8.0, published 2024-05-17 [^eb-1]. The default branch had 5 commits since 2025-01-01; the latest is 2026-09-08 (Dockerfile UID/GID) after a 2026-05-18 deadlock fix [^eb-7]. The only open milestone is "v3.6.0" (last updated 2023-07-12) [^eb-8]. This supports the report's "stagnant codebase" risk.
+- Drivers split into two lines. The 3.x line (fbthrift) last shipped in 2024: nebula-python v3.8.3 (2024-10-22), nebula-java v3.8.4 (2024-10-22), nebula-go v3.7.5 (2024-10-09), nebula-cpp v3.8.0 (2024-04-25) [^eb-9][^eb-10][^eb-11][^eb-12]. The README maps nebula-python 3.8.3 to "3.x" servers [^eb-13]. The 5.x line targets Enterprise 5.x and uses gRPC (nebula-python 5.3.0 depends on `grpcio`; nebula-go 5.3.0 on `google.golang.org/grpc`; nebula-java 5.3.3 on `grpc-java`): python v5.3.0 (2026-06-26), go v5.3.0 (2026-06-25), java v5.3.3 (2026-10-15) [^eb-9][^eb-10][^eb-11].
+- Connectors and tools: spark-connector v5.3.2 (2026-10-15) and flink-connector v5.3.0 (2026-06-26) are 5.x-tagged; their default branches last changed in 2024 [^eb-14][^eb-15]. nebula-operator v1.8.8 (2026-04-03) [^eb-16]. nebula-algorithm v3.2.0 (2024-02-20, last commit 2024-08-19) and nebula-exchange v3.8.0 (2024-04-26) have no newer release [^eb-17][^eb-18].
+- Stale or archived: `nebula-graph` and `nebula-storage` (2.x-era split repos) are **archived** [^eb-19]. `nebula-http-gateway` (last release v3.4.0, 2023-02-06), `nebula-console` (v3.8.0, 2024-05-23), `nebula-studio` (v3.10.0, 2024-05-06), `nebula-rust` (no release, last commit 2023-10-22) and the community `nebula-node` (v3.0.1, 2022-06-10; now under `nebula-contrib`) show no recent releases [^eb-20].
+
+**Algorithms.**
+- No algorithm library inside the open-source engine. NebulaGraph Algorithm is a separate Spark GraphX application [^eb-21].
+- It lists PageRank, Louvain, KCore, LabelPropagation, Hanp, ConnectedComponent, StronglyConnectedComponent, ShortestPath, TriangleCount, GraphTriangleCount, BetweennessCentrality, ClosenessCentrality, DegreeStatic, ClusteringCoefficient, Jaccard, BFS, DFS and Node2Vec [^eb-21]. That covers centrality, community, pathfinding, similarity (Jaccard) and one embedding (Node2Vec). No GNN or vector support in 3.x.
+- OSS vs Enterprise: the docs banner says docs from 3.6.0 "contain Community Edition features only" and points to 5.x Enterprise for "graph algorithms and vector search" [^eb-21]. Enterprise algorithm details are not publicly inspectable.
+- Roadmap: no public roadmap documented [^eb-8].
+
+**Extensibility.**
+- UDFs: C++ shared libraries (`.so`) loaded with `dlopen` from `udf_path` into `graphd` [^eb-22]. `enable_udf` defaults to `false` in code, but the shipped `nebula-graphd.conf.default` sets `--enable_udf=true` ("written in c++ only for now") [^eb-22]. The 3.8.0 docs page for UDFs returns 404, so the feature is effectively undocumented. Isolation: **in-process, unsandboxed native code**; a faulty or malicious `.so` can crash or compromise `graphd`.
+- Storage: RocksDB-based KVStore only; no documented pluggable storage API. Full-text index: external Elasticsearch 7.x via a Raft listener cluster [^eb-23].
+- Auth: `auth_type` is `password`, `ldap` or `cloud` (compiled-in choices, not a plugin API) [^eb-24]; LDAP is Enterprise (see report §1.3).
+- Query/protocol plugins: none documented.
+
+**Client protocols.**
+
+| Protocol | Use | Security | Performance |
+|---|---|---|---|
+| fbthrift binary RPC to `graphd` (3.x) [^eb-3] | All 3.x drivers and Console [^eb-25] | SSL off by default (`enable_ssl`, `enable_graph_ssl`, `enable_meta_ssl`, `enable_storage_ssl` all `false`); server certificates only on the SSL page [^eb-26]. Authentication is off by default (`enable_authorize=false`) [^eb-24] | Binary; session-based; pools (`NebulaPool`/`SessionPool` in Java, `ConnectionPool`/`SessionPool` in Go) [^eb-25] |
+| gRPC (5.x drivers) [^eb-9][^eb-11] | Enterprise 5.x only | Not publicly inspectable beyond driver code | HTTP/2 multiplexing (gRPC); not measured |
+| HTTP gateway (`nebula-http-gateway`) | Optional REST bridge | Stale since 2023 [^eb-20] | HTTP/JSON |
+
+- Verdict: adequate for production **when configured with** `enable_authorize=true`, `enable_ssl=true` (covers client↔graphd and graphd/metad/storaged traffic [^eb-26]) and network isolation. The plaintext and auth-off defaults are a real risk; the report's harness ran in that state (§1.3).
+- Measured tie-in: over Thrift the report saw 1-hop throughput peak at 8 clients and the highest p99 at 32 clients (62.0 ms amd64) with a server-side limit (§5.2). No TLS overhead was measured.
+
+#### TigerGraph
+
+Desk research only; TigerGraph was not run (licence, report §2.4). The engine is closed source, so internals are not publicly inspectable.
+
+**Language and runtime.**
+- The vendor states: "The core components (GSE and GPE) are implemented in C++ for optimal performance" [^eb-27]. No GitHub language breakdown exists for the engine.
+- The platform bundles other runtimes. The 4.2 release notes list Kafka (updated 2.5.1 → 3.6.2) and ZooKeeper (3.6.3 → 3.8.4), and 4.2.7 updates bundled Go (1.26.9 → 1.26.10), etcd (3.5.34 → 3.5.35) and NGINX [^eb-28]. A node therefore runs the C++ core next to several bundled third-party services.
+- Performance: native C++ for storage and query execution (no GC in the core). Footprint and warm-up are not publicly documented; not measured by the report.
+- Security: C++ core without language-level memory safety [^eb-5], plus a large bundled third-party footprint (Kafka, ZooKeeper, etcd, NGINX, Go) [^eb-28]. There is no standalone advisory index. CVE fixes are listed inline in each release note's "Security" section [^eb-28]. The security page publishes remediation targets: "Critical/high: 30 days", "Medium: 90 days", "Low: 180 days" [^eb-29].
+
+**Library and feature health.**
+- Core: 4.2.7 LTS released 7 December 2026; 4.2.3–4.2.6 shipped between June and November 2026 [^eb-28]. 4.3.0 is in preview: 4.3.0-rc1 (8 July 2026) and 4.3.0-rc2 (20 October 2026); no 4.3.0 GA date published [^eb-30].
+- Lifecycle: LTS versions get 2 years of maintenance plus 1 year of support-only, with an LTS cadence of "approximately once a year" [^eb-31].
+- pyTigerGraph v2.0.5 (2026-10-05); dependencies include `requests`, `httpx` and `aiohttp` [^eb-32]. tigergraph-mcp v1.0.4 (2026-10-05) and graphrag v2.0.4 (2026-10-21) are active [^eb-33][^eb-34].
+- JDBC driver in `ecosys` (no GitHub releases; last commit 2026-10-23) [^eb-35].
+- Algorithm library repo `gsql-graph-algorithms` (Apache-2.0): last GitHub release v3.9 (2023-03-07). Work continues on version branches up to `tg_4.4.0_dev`, but the last commit on that default branch is 2025-06-11 [^eb-36].
+- Archived: `tigergraph/agent-skills` is archived [^eb-37]. No archived driver found.
+
+**Algorithms.**
+- Separate, open GSQL library: "more than 50 ready-to-use GSQL queries" that the user installs and compiles ("written in standard GSQL and compiled by the user") [^eb-38].
+- Categories on the 3.10 library page: centrality (12, e.g. PageRank, Betweenness, Closeness, ArticleRank), community (9, e.g. Louvain, Label Propagation, WCC/SCC, k-Core, Triangle Counting), pathfinding (12, e.g. A*, SSSP, BFS, MST, Max Flow), similarity (Cosine, Jaccard), link prediction (6), classification (6, e.g. k-NN, Weisfeiler-Lehman) and node embeddings (FastRP; NodePiece via pyTigerGraph) [^eb-38]. The repo also has a `GraphML` folder [^eb-36].
+- GNN: `tg-gnn` ("GNN development with cuGraph and cuGraph pyg") is a separate repo [^eb-39]. Vector similarity and hybrid search are built in and marked available in all editions, Community included [^eb-40].
+- OSS vs Enterprise: the edition comparison has no row for the algorithm library; edition restrictions are not documented [^eb-40]. Roadmap: no public roadmap documented; 4.3 features are visible only through RC release notes [^eb-30].
+
+**Extensibility.**
+- Query UDFs in C++ (`ExprFunctions.hpp`, `ExprUtil.hpp`) [^eb-41]. Changing UDF files disables installed queries that use them [^eb-41]. Loading is via GitHub (`GSQL.GithubEnabled`, default `false`) or GSQL `PUT` (disabled by default); both need administrator access through `gadmin`. Files are scanned: "Macros with replacement are not allowed", a header allowlist applies and "Additional C++ features are disabled for security reasons" [^eb-41]. Isolation: the docs do not say which process runs UDFs (not publicly inspectable). They are native C++, and no sandbox beyond the source scan is documented; treat them as trusted, in-engine code. On TigerGraph Cloud, UDF install is a support request, not self-service [^eb-41].
+- Storage and index backends: not pluggable (proprietary GSE) [^eb-27]. Auth: built-in password, LDAP, SAML and OIDC (report §1.3); no custom auth plugin API documented. Query/protocol plugins: none documented.
+
+**Client protocols.**
+
+| Protocol | Use | Security | Performance |
+|---|---|---|---|
+| REST++ / GSQL over HTTP(S) via NGINX (port 14240; 443 on Cloud) [^eb-42] | pyTigerGraph, JDBC, GSQL client, GraphStudio [^eb-35][^eb-43] | Basic, bearer JWT, or `GSQL-Secret`; tokens when RESTPP auth is enabled [^eb-42]. TLS via `Nginx.SSL.Enable`; TLS 1.3 default, 1.2 allowed [^eb-44]. mTLS "as of TigerGraph 4.3.0" (`Nginx.SSL.Client.Verify`); "pyTigerGraph does not support mTLS"; same-node internal clients may skip mTLS [^eb-44] | HTTP/JSON. pyTigerGraph "may perform slower than direct HTTP requests" [^eb-43]; an async connection class exists [^eb-32]. JDBC "is streaming in data via REST endpoints" [^eb-35] |
+
+- Verdict: adequate for production **on Enterprise/Savanna when configured with** authentication on, `Nginx.SSL.Enable=true` and tokens. Community has no TLS (report §1.3), so it is not adequate for untrusted networks. Python clients cannot use mTLS [^eb-44].
+- No measured tie-in (not benchmarked).
+
+#### JanusGraph
+
+**Language and runtime.**
+- `JanusGraph/janusgraph` is Java 99.2 % (Shell 0.5 %, Groovy 0.2 %) [^eb-45]. It runs on the JVM, embedded or as JanusGraph Server, which "uses the Gremlin Server engine" [^eb-46]. 1.2.0 makes Java 11 the minimum and supports Java 17, 21 and 25 [^eb-47].
+- Performance: heap sizing and GC are operator tasks. The report measured the highest RSS of seven engines (5,470 MiB at M, heap set to 60 % of the limit) (§5.7). 1.2.0 adds an optional Gremlin pool on virtual threads (Java 24+) [^eb-46]. Storage and index run in separate systems (Cassandra/ScyllaDB/HBase/Bigtable/BerkeleyDB JE; Elasticsearch/OpenSearch, Solr, Lucene) [^eb-48][^eb-49], so footprint is the sum of several services.
+- Security: Java is a managed, garbage-collected language, so the engine avoids the memory-corruption bug class that CISA's memory-safety guidance targets [^eb-5]. The dependency footprint is large: TinkerPop, Groovy, Netty plus the chosen backend clients. GitHub shows "There aren't any published security advisories"; reports go privately to the TSC [^eb-50]. The main residual risk is remote Gremlin script execution (see Extensibility).
+
+**Library and feature health.**
+- Core: v1.2.0. The changelog says "Release Date: October 28, 2026"; the GitHub release object is dated 2026-10-25 [^eb-47][^eb-45]. The previous release was 1.1.0 (7 November 2024), a two-year gap [^eb-47]. The default branch had 150 commits in the last six months (last 2026-10-28) [^eb-45].
+- 1.2.0 moves to TinkerPop 3.8.2, adds Elasticsearch 9, OpenSearch 2/3, Cassandra 5.0, Solr 9 and Lucene 9; it drops Elasticsearch 6.0 and deprecates Solr 8 [^eb-47].
+- TinkerPop (drivers and server): 3.8.3 and 3.7.8 released 23 November 2026; 4.0.0-beta.4 is a pre-release [^eb-51]. The `apache/tinkerpop` repo had 1,207 commits in six months; languages include Java, C#, Go and Python [^eb-52]. TinkerPop has already shipped 3.8.3 while JanusGraph 1.2.0 pins 3.8.2 [^eb-47][^eb-51].
+- JanusGraph-specific drivers: `janusgraph-python` v1.1.1 (2025-01-17) and `janusgraph-dotnet` v1.1.0 (2025-01-03), no release for 1.2.0 yet [^eb-53].
+- Archived: `JanusGraph/janusgraph-docker` is archived (last push 2023-10-09); the Docker build now lives in the main repo under `janusgraph-dist/docker` [^eb-54].
+- Roadmap: no roadmap document. Milestones show "1.3.0" (no due date, no issues) and "Unscheduled" [^eb-55].
+
+**Algorithms.**
+- No algorithm library of its own. OLAP runs through TinkerPop `SparkGraphComputer` on Cassandra or HBase data; "you can run all the other vertex programs provided by Apache TinkerPop, like Page Rank, Bulk Loading and Peer Pressure" [^eb-56].
+- TinkerPop provides PageRank, PeerPressure (community), ConnectedComponent, ShortestPath and Clone/Traversal vertex programs, plus `pageRank()` and `peerPressure()` steps that need a GraphComputer [^eb-57]. That covers centrality (PageRank only), community, components and pathfinding. No similarity, embedding, GNN or vector support.
+- No paid edition, so no OSS/Enterprise split. Roadmap: none documented [^eb-55].
+
+**Extensibility.**
+- Pluggable storage: "JanusGraph's data storage layer is pluggable" [^eb-48]. Pluggable mixed-index backends: Elasticsearch/OpenSearch, Solr, Lucene [^eb-49]. Both are Java adapters; the 1.0.0 changelog notes a `KeyColumnValueStore` change that "affects storage adapters implementations" [^eb-47]. A custom adapter runs inside the JanusGraph JVM.
+- Server plugins: TinkerPop `Authenticator` and `Authorizer` classes on the classpath; JanusGraph ships `JanusGraphSimpleAuthenticator` and `SaslAndHMACAuthenticator` [^eb-46]. No authorizer is shipped (report §1.3).
+- Extension language: Groovy scripts and lambdas, plus custom Java (vertex programs, Gremlin plugins). Isolation: **in-process and unsandboxed by default**. TinkerPop warns that Gremlin Server "allows for the execution of remotely submitted 'scripts' (i.e. arbitrary code sent by a client …)" [^eb-58]. Its `SimpleSandboxExtension` "is by no means a 'complete' implementation" [^eb-58]. The shipped JanusGraph 1.2.0 `gremlin-server.yaml` binds `0.0.0.0:8182`, enables the Groovy script engine without a sandbox extension, and has no `authentication` or `ssl` block [^eb-59]. Without auth, anyone who can reach port 8182 can run code in the server JVM.
+
+**Client protocols.**
+
+| Protocol | Use | Security | Performance |
+|---|---|---|---|
+| Gremlin over WebSocket (default `WebSocketChannelizer`, port 8182) [^eb-59][^eb-46] | TinkerPop GLVs (Java, C#, Go, Python and others) [^eb-52] | `ssl.enabled` default `false`; `ssl.needClientAuth=REQUIRE` for mTLS; authenticator default `AllowAllAuthenticator` (auth "effectively disabled") [^eb-58]. SASL or SASL+HMAC tokens [^eb-46] | Binary GraphBinary or text GraphSON serializers [^eb-58]; results streamed in batches (`resultIterationBatchSize: 64` in the shipped config) [^eb-59]; client connection pools |
+| Gremlin over HTTP (`HttpChannelizer` or `WsAndHttpChannelizer`) [^eb-46] | Scripts via REST | HTTP Basic auth handler [^eb-46]; same TLS settings [^eb-58] | HTTP/JSON or GraphBinary; request size bounded by `maxContentLength` (65,536 bytes in the shipped config) [^eb-59] |
+
+- Verdict: adequate for production **when configured with** `ssl.enabled=true` (ideally `needClientAuth=REQUIRE`), an authenticator, a custom `Authorizer` or script sandbox, and TLS to the storage and index backends. The shipped defaults are plaintext, unauthenticated and bound to all interfaces [^eb-59].
+- Measured tie-in: the report's harness used Gremlin with no auth or TLS. 32-client throughput was 5,629 ops/s at M on amd64, server-limited (§5.7). Protocol overhead was not isolated from the BerkeleyDB backend.
+
+#### ArcadeDB
+
+**Language and runtime.**
+- Java dominates the main repository. GitHub counts about 122 MB of Java against about 1.6 MB of JavaScript, the next language [^ec-1]. The engine runs on the JVM, either embedded in an application or as a server.
+- The docs describe GraalVM native-image server builds (see the advisory note below) [^ec-4].
+- **Memory.** Heap and off-heap memory are both used. The page cache lives inside the JVM heap and defaults to 25% of the maximum heap [^ec-6].
+- **Containers.** The official image defaults to `-XX:MaxRAMPercentage=75` with generational ZGC. Embedded use keeps the JVM default collector (G1) [^ec-6].
+- **Warm-up.** The GraalVM polyglot engine "saves tens of MB of heap" when disabled. Since 26.11.1 it is built lazily, which removed a first-statement cost of about one third in embedded JVMs [^ec-7].
+- **Security trade-offs.**
+  - The JVM is memory-safe, so buffer-overflow classes are largely excluded. The vulnerabilities found are logic flaws in authorization and protocols.
+  - The GitHub advisory page lists 65 published advisories: 7 critical, 33 high, 19 medium, 6 low. 42 have CVE IDs. All were published between April and December 2026 [^ec-4].
+  - The critical ones include [^ec-4]:
+    - the Redis wire-protocol plugin performed no authentication (CVE-2026-75854);
+    - the MongoDB wire protocol did not enforce authentication on the data path (CVE-2026-75852);
+    - authenticated remote code execution through the Gremlin Groovy engine (CVE-2026-114059);
+    - cluster-token disclosure enabling root impersonation (CVE-2026-67343).
+  - The 26.12.1 release notes state "188 security issues fixed, three of them critical". They say all versions up to 26.11.1 are affected [^ec-5].
+  - Run ≥ 26.12.1 and enable only the protocol plugins that are needed.
+
+**Library and feature health.**
+- **Active.** The latest release is 26.12.1 (8 Dec 2026). Before it came 26.11.1 (4 Nov), 26.10.2 (15 Oct) and 26.10.1 (5 Oct) [^ec-2].
+- Commits on `main` on 11 Dec 2026, and at least 100 commits since 11 Nov 2026 [^ec-3].
+- Open release milestones: 27.1.1 (due 31 Jan 2027) and 27.2.1 [^ec-17].
+- 26.12.1 is a **one-way** upgrade: databases opened read-write by it are refused by 26.8.1–26.11.x [^ec-5].
+- **Official satellites, all active in December 2026** [^ec-14]:
+  - `arcadedb-python`: release 26.12.1 on 9 Dec 2026 [^ec-15];
+  - `arcadedb-drivers`, `arcadedb-helm`, `arcadedb-docs`, `arcadedb-jepsen`;
+  - LangChain, Haystack and Grafana integrations (pushed November 2026).
+- **Archived:** only the legacy `arcade-data` (Kotlin, archived, last push March 2020). Several older Arcade Analytics repositories have had no pushes since 2021–2023 [^ec-14].
+
+**Algorithms.**
+- **Built in, in the single Apache-2.0 edition. There is no Enterprise split.** The docs list a "comprehensive library of graph algorithms". They are exposed as Cypher procedures (`CALL algo.*`) and SQL path functions [^ec-8].
+- The index has about 70 entries [^ec-8]:
+
+  | Category | Examples |
+  |---|---|
+  | Pathfinding | Dijkstra, A*, Bellman-Ford, k-shortest, APSP, Steiner tree, MST |
+  | Centrality | PageRank, Personalized PageRank, ArticleRank, betweenness, closeness, eigenvector, HITS, Katz, VoteRank |
+  | Community | Louvain, Leiden, label propagation, SLPA, SCC/WCC, hierarchical clustering |
+  | Similarity and link prediction | Jaccard, KNN, SimRank, Adamic-Adar |
+  | Node embeddings | Node2Vec, FastRP, GraphSAGE, HashGNN |
+  | Other | Structural, network-flow and network-science measures |
+
+- `AlgoPageRank` is present in the 26.12.1 source tree [^ec-16].
+- A Graph OLAP engine keeps a columnar CSR (Compressed Sparse Row) snapshot ("Graph Analytical View") alongside OLTP data [^ec-9].
+- Vector search uses an `LSM_VECTOR` index (the report's §5.8 covers JVector).
+- **Roadmap:** none publicly documented beyond dated release milestones [^ec-17].
+
+**Extensibility.**
+- **User-defined functions** in SQL, JavaScript (GraalVM), openCypher or Java. Every function is callable from all query languages [^ec-10].
+- **Server plugins** are Java classes listed in `server.plugins`. The wire protocols themselves are plugins (Postgres, MongoDB, Redis, HTTP, gRPC) [^ec-7].
+- **Isolation.**
+  - **JavaScript** runs in-process but in a locked-down GraalVM context. Host file and URL access is off (`IOAccess.NONE`), cross-language access is off (`PolyglotAccess.NONE`), and the security context cannot be reached. Defining a JS function requires `updateSecurity` [^ec-10].
+  - **Java functions and server plugins** run in-process and unsandboxed. They are registered programmatically. The `java` query engine needs an explicit allow-list (`registerFunctions`) [^ec-10].
+  - The Gremlin Groovy RCE advisory shows the risk of script engines that run in-process [^ec-4].
+- **Pluggable storage or index backends:** not documented. **Custom authentication plugins:** not documented (see §1.3: no LDAP or SSO).
+
+**Client protocols.**
+
+| Protocol | Default port | TLS | Notes |
+|---|---|---|---|
+| HTTP/JSON REST | 2480 | HTTPS on 2490 when `ssl.enabled=true` (default `false`) [^ec-7] | |
+| gRPC | 50051 | `grpc.tls.enabled` (default `false`) [^ec-7] | Plugin not started unless listed in `server.plugins`. Server and client streaming (`StreamQuery`, `InsertStream`, `GraphBatchLoad`) [^ec-13] |
+| Bolt | 7687 | `bolt.ssl` = `DISABLED` (default), `OPTIONAL` or `REQUIRED` [^ec-7] | Bolt v3.0–5.4. Reports itself as Neo4j 5.26-compatible. `neo4j://` routing is HA-aware [^ec-18] |
+| PostgreSQL wire | 5432 | `postgres.ssl`, default `DISABLED`. In `OPTIONAL` mode a non-TLS client "sends its password in the clear" [^ec-11] | |
+| MongoDB wire | 27017 | Docs recommend TLS [^ec-12] | SASL `PLAIN`, which "transmits the credentials in clear text" [^ec-12] |
+| Redis RESP | 6379 | `redis.tls`, default `false` [^ec-7] | |
+| MCP server | | | Documented [^ec-7] |
+
+- **HA Raft gRPC** has separate mTLS settings (`ha.tls.*`) [^ec-7].
+- **Security verdict:** **adequate for production when configured as** follows:
+  - version ≥ 26.12.1;
+  - only the needed protocol plugins loaded;
+  - `ssl.enabled=true`, with `bolt.ssl`/`postgres.ssl` set to `REQUIRED` and `grpc.tls.enabled`/`redis.tls` set to `true`;
+  - `ha.tls.*` enabled for clusters.
+- **Security concerns:**
+  - Every listener is plaintext by default.
+  - `OPTIONAL` TLS modes allow credentials in the clear.
+  - The recent advisory volume on the wire-protocol plugins [^ec-4].
+- **Performance.**
+  - gRPC (binary, HTTP/2, streaming) and Bolt (binary) avoid JSON overhead.
+  - The report's benchmark used the HTTP/JSON API with HTTP Basic on every request (§1.3 table), so its measured latencies include JSON and HTTP overhead. Even so, ArcadeDB had the lowest shortest-path median (0.53 ms, amd64 M).
+  - No connection pooling is documented on the server side. Bolt pooling is client-driver behaviour.
+
+#### Stardog
+
+**Language and runtime.**
+- The server is closed source, so its implementation languages are **not publicly inspectable**.
+- It runs on the JVM. 12.0.0 (12 Feb 2026) added "Upgrade to Java 21". 12.2.3 upgraded the Docker image's OpenJDK to 21.0.13.1 [^ec-19].
+- **Memory model** is a hybrid:
+  - Query intermediates live in "native (aka off-heap or direct) memory, which is pre-allocated on server start-up". The aim is "to minimize GC activity during query evaluation" [^ec-21].
+  - The default is 2 GB heap and 1 GB direct memory. Heap above 100 GB is "typically not recommended due to increased GC pauses" [^ec-20].
+  - Sizing runs from 8 GB heap + 20 GB direct (<1B triples) to 80 GB heap + 380 GB direct (50B triples) [^ec-20].
+  - Operators must therefore tune both `-Xmx` and `-XX:MaxDirectMemorySize` [^ec-20].
+- **Security.**
+  - The JVM is memory-safe. The custom off-heap manager is not inspectable.
+  - The supply-chain footprint is visible in 12.2.4 (8 Dec 2026). Its "Security Vulnerability" section patches CVEs in bundled dependencies: ZooKeeper (eight CVEs), Netty (ten), Undertow, Log4j, Jackson, Guava, Apache Jena, HttpClient and org.json. It also removes unused JAXB/Swagger and Jena JSON-LD libraries [^ec-19].
+  - No dedicated vulnerability-advisory page was found. The trust and security center has Security, Privacy and Compliance headings only [^ec-40].
+
+**Library and feature health.**
+- **Active.** The latest release is 12.2.4 (8 Dec 2026, security fixes only). 12.2.0 shipped on 14 Oct 2026 [^ec-19].
+- **Official clients:**
+  - `pystardog` 0.22.0 (9 Nov 2026) [^ec-23];
+  - `stardog.js` v10.1.0 (tag commit 30 Jul 2026; repository pushed 19 Aug 2026) [^ec-24][^ec-22].
+- **Kubernetes.** `kube-stardog-stack` (Apache-2.0) v1.4.0 was released on 6 Nov 2026 [^ec-26].
+- **Archived or deprecated:**
+  - the old `helm-charts` repository (archived; last push 5 Mar 2026) [^ec-25];
+  - `stardog-graviton` (archived: "has been deprecated") [^ec-27];
+  - several older repositories (e.g. `airline`, `launchpad-docs`) are archived [^ec-22].
+- **Deprecated features:**
+  - machine learning: "Deprecate support for machine learning" in 12.2.0 [^ec-19]. The similarity-search page says ML "is planned for removal in Stardog 13" [^ec-31];
+  - "Drop BITES v1" in 12.0.0 [^ec-19].
+
+**Algorithms.**
+- **In the engine:** SPARQL path queries (`PATHS [SHORTEST|ALL] [CYCLIC]`). Shortest paths are the default [^ec-30].
+- **Graph analytics is a separate Spark-based component.** "Graph analytics algorithms work by leveraging the Stardog Spark connector." Results are written back as properties [^ec-28].
+  - Documented algorithms: PageRank, label propagation, connected and strongly connected components, triangle count [^ec-28].
+  - It requires "a Spark cluster running"; local Spark is for testing only [^ec-29].
+- **Similarity and vector:** the ML-based similarity search (feature hashing, cosine) is deprecated [^ec-31]. No betweenness/closeness centrality, Louvain or node embeddings are documented on the pages reviewed.
+- **Edition split:** not stated on the analytics pages. Stardog Free is evaluation-only (see §1.1).
+- **Roadmap:** none publicly documented, apart from the planned ML removal in 13 [^ec-31].
+
+**Extensibility.**
+- **Java extensions:**
+  - custom SPARQL functions (`AbstractFunction`, registered via `META-INF/services`) [^ec-32];
+  - custom aggregates [^ec-33];
+  - HTTP server extensions (`HttpService`): "dropped into the classpath … auto load it into the server" [^ec-34].
+- These run **in-process inside the server JVM and unsandboxed**. A faulty or malicious jar has full server privileges. Restrict who can write to the classpath.
+- **Stored functions** are SPARQL expressions persisted in the system database. They are not code plugins [^ec-35].
+- **JDBC drivers** for virtual graphs are added as jars (the release notes refer to the `STARDOG_EXT` folder) [^ec-19].
+- **Storage and index backends:** pluggable backends are not documented. Internals are not publicly inspectable.
+- **Authentication:** LDAP, Kerberos and OAuth/JWT are built-in integrations (§1.3). A custom auth-plugin SPI is not documented.
+
+**Client protocols.**
+- **HTTP API** on port 5820 (SPARQL protocol, admin, GraphQL). The Java API "SNARL" and all other language bindings are built on HTTP; the Maven artifact is `client-http` [^ec-36].
+  - `--enable-ssl` adds HTTPS on 5821.
+  - `--require-ssl` serves HTTPS only on 5820 and rejects non-SSL [^ec-37].
+  - The keystore is set via `javax.net.ssl.keyStore` [^ec-37].
+  - **Plaintext HTTP is the default.**
+- **BI Server (MySQL wire protocol, port 5806)** is disabled by default (`sql.server.enabled=false`) [^ec-38].
+  - Clients connect "using the MySQL client/server protocol" [^ec-39]. 12.0.0 added the MySQL binary protocol [^ec-19].
+  - TLS is advertised when a server key is configured. The default auth plugin `caching_sha2_password` needs TLS or RSA key exchange [^ec-38].
+- **Security verdict:** adequate for production when configured as follows:
+  - `--require-ssl`;
+  - BI Server off, or BI clients set to `sslMode=REQUIRED`;
+  - default `admin`/`admin` credentials replaced (§1.3).
+- **Security concern:** mTLS for clients is not in current docs (§1.3).
+- **Performance.**
+  - All general clients use HTTP with result streaming of SPARQL formats. There is no dedicated binary graph protocol for general clients.
+  - The MySQL binary protocol applies only to SQL/BI access.
+  - Not measured by this report (licence; §2.3).
+
+#### GraphDB
+
+**Language and runtime.**
+- The engine is closed source and its internals are **not publicly inspectable**.
+- **Java.** Plugins implement the Java interface `com.ontotext.trree.sdk.Plugin` [^ec-54]. GraphDB 11 requires "Java SE Development Kit 21" and "does not officially support Java versions above 21" [^ec-42].
+- **Open-source parts:**
+  - the Workbench UI (JavaScript/TypeScript) [^ec-65];
+  - an RDF4J fork (Java) [^ec-64].
+- **Memory:**
+  - Heap is set with `-Xmx`. The page cache is "exclusively an on-heap structure", auto-sized from `-Xmx` (25%–40%, capped at 40 GB) [^ec-43].
+  - Entity-pool structures are on-heap by default. An older off-heap mode is capped with `-XX:MaxDirectMemorySize` [^ec-43].
+  - Example sizing: `-Xmx` 10 GB for about 500M statements [^ec-43].
+  - Large on-heap caches make GC behaviour the main tuning concern. No GC guidance was found.
+- **Security:**
+  - The JVM is memory-safe.
+  - The vendor publishes a third-party-CVE page. It commits to out-of-cycle patches for "high and critical severity vulnerabilities". It lists e.g. CVE-2026-114938 (a JDK Base64 intrinsic flaw) with a JVM-flag mitigation [^ec-44].
+  - 11.5.2 fixed **GDB-SA-2026-001 (Critical)**: with HTTPS on an RSA key and no custom `graphdb.auth.token.secret`, an unauthenticated attacker could derive the auth secret from the public TLS certificate [^ec-41].
+  - 11.5.3 fixed a critical MCP security-context issue (GDB-15663) [^ec-41].
+
+**Library and feature health.**
+- **Active.**
+  - Latest: 11.5.3 (17 Nov 2026). Before it: 11.5.2 (16 Oct), 11.5.1 (23 Sep), 11.5.0 (19 Aug 2026) [^ec-41].
+  - The docs index shows 11.5 as current, with no 12.x documentation [^ec-53].
+- **Official repositories pushed in December 2026** [^ec-45]:
+  - `graphdb-workbench`, `graphdb-helm` (v12.7.3, 20 Nov 2026) [^ec-47] and `graphdb.js`;
+  - Terraform/Packer modules.
+- `graphdb.js`: latest release v4.0.0 (20 Aug 2025). The repository was pushed on 10 Dec 2026 [^ec-46].
+- **Archived:** only `skoshi`. Several older helpers have had no pushes since 2016–2024 (e.g. `graphdb-java-examples`, 2018) [^ec-45].
+- **Deprecated or removed:**
+  - the Solr connector "will be removed in version 12";
+  - the RDF Priming plugin, removed in 11.5.0 [^ec-41];
+  - the Standard edition, "no longer offered" [^ec-53].
+
+**Algorithms.** Built in as plugins, with no separate suite:
+- **Graph path search:** shortest path, all paths, distance, cycle. Bidirectional and parallel modes; the thread pool is limited "by the total number of cores available per license" [^ec-48].
+- **RDF Rank:** importance scores. "RDF Rank Plugin and PageRank use different algorithms." Full, incremental and filtered computation [^ec-49].
+- **Semantic similarity:** Random Indexing over semantic vectors [^ec-50].
+- **ChatGPT Retrieval connector:** vector embeddings, "an experimental feature" [^ec-51].
+- **Not documented:** community detection, betweenness/closeness centrality and graph embeddings (GNN).
+- **Edition split:**
+  - Lucene and ChatGPT connectors are in all editions. Elasticsearch, OpenSearch, Solr and Kafka are Enterprise [^ec-53][^ec-52].
+  - Path search, RDF Rank and similarity are not in the licensing matrix, so their edition is not stated [^ec-52].
+- **Roadmap:** GraphDB 12 contents are not documented in the product docs. The only published forward item is the Solr removal [^ec-41].
+
+**Extensibility.**
+- **Java Plugin API** (`com.ontotext.trree.sdk.Plugin`, discovered via Java `ServiceLoader`) [^ec-54]. An official example plugin repository was updated in Nov 2026 [^ec-63].
+- The docs do not state the isolation model. Plugins are Java classes loaded through the server's service discovery, which implies **in-process and unsandboxed** execution. No sandboxing is documented.
+- **JavaScript functions** are registered via SPARQL `INSERT DATA` with `js#register` [^ec-55].
+  - The docs' example uses Java objects (`java.lang.String`), so scripts are JVM-hosted.
+  - No sandbox or permission caveat is documented [^ec-55]. Treat repository write access as code-execution capability.
+- **Connectors** (Lucene/Elasticsearch/OpenSearch/Kafka/Retrieval) are pluggable index integrations [^ec-53].
+- **Storage backends:** pluggable backends are not documented.
+- **Authentication:** methods include Basic, GDB token, OpenID, Kerberos and X.509 [^ec-58]. A custom auth SPI is not documented.
+
+**Client protocols.**
+- **RDF4J REST / SPARQL 1.1 protocol over HTTP** on port 7200 [^ec-56][^ec-59].
+- **GraphQL over HTTP.** Basic GraphQL is in all editions; RBAC and federation are paid add-ons [^ec-62].
+- **JDBC (Apache Calcite), read-only, over HTTP.** URL `jdbc:graphdb:url=http://localhost:7200` [^ec-60].
+- **MCP:** "streamable HTTP" on `/mcp`, on the same port. By default it is open to anonymous users with READ if free access is enabled [^ec-61].
+- **Cluster Raft RPC** on 7300 (HTTP port + 100) [^ec-59]. 11.5.0 added streaming of large queries over gRPC in the cluster [^ec-41].
+- **TLS** via `graphdb.connector.ssl.enabled` plus keystore properties, which are identical on all cluster nodes. HTTPS is off unless set [^ec-57][^ec-59].
+- **X.509 client certificates:** "Disabled by default" and Enterprise-only [^ec-58][^ec-52].
+- **Security verdict:** adequate for production when configured as follows:
+  - ≥ 11.5.2, with `graphdb.auth.token.secret` set explicitly (GDB-SA-2026-001);
+  - HTTPS enabled;
+  - security enabled (it is off by default in Free, §1.3);
+  - MCP anonymous/free access off.
+- **Security concern:** mTLS is Enterprise-only.
+- **Performance.**
+  - Clients use HTTP with streamed SPARQL result formats. There is no binary client protocol.
+  - The Free edition's concurrency limit is stated inconsistently on the vendor's licensing page: "single core" in the matrix, "two concurrent queries" in the text [^ec-52]. That limit dominates throughput.
+  - Not measured by this report (licence; §2.3).
+
+#### Amazon Neptune (Database and Analytics)
+
+**Language and runtime.** Managed, closed-source engine. Implementation language and runtime are **not publicly disclosed** and not publicly inspectable; the release notes describe features, not internals [^ed-18]. JVM-vs-native trade-offs (GC, heap, warm-up) therefore cannot be assessed, and memory sizing is chosen through instance classes or Neptune Capacity Units rather than heap settings (§5.10). Security: AWS patches the engine through engine releases. When a version reaches end of life, "you will be required to upgrade" [^ed-18]. The client-side supply chain is the open-source TinkerPop/Neo4j/SPARQL drivers plus AWS SigV4 helpers (below).
+
+**Library and feature health.**
+
+| Component | Latest | Date | Status |
+|---|---|---|---|
+| Neptune Database engine | 1.5.0.1 (1.5.0.0 on 2026-10-13; 1.4.8.1 on 2026-10-06) | 2026-11-12 | Active; EOL "TBD" [^ed-18] |
+| Gremlin client support | TinkerPop 3.8.0–3.8.1 for engine 1.5.0.0+ [^ed-19]; TinkerPop 3.8.3 tagged 2026-11-23 [^ed-20] | — | Active |
+| `aws/neptune-gremlin-client` (Java) | v5.0.0 | 2026-12-08 | Active [^ed-21] |
+| `aws/amazon-neptune-sigv4-signer` | v5.0.0 | 2026-08-20 | Active [^ed-22] |
+| `aws/graph-notebook` | 5.3.0 | 2026-08-05 | Active [^ed-23] |
+| `aws/graph-explorer` (Apache-2.0) | v3.3.2 | 2026-11-10 | Active [^ed-24] |
+| `aws/amazon-neptune-for-graphql` | v2.2.0 | 2026-09-21 | Active [^ed-25] |
+| `awslabs/nx-neptune` (NetworkX backend) | v0.10.0 | 2026-12-01 | Active [^ed-26] |
+| `aws/amazon-neptune-jdbc-driver` | v3.0.3 | 2024-03-01 | **Stale**: no release since March 2024 [^ed-27] |
+| `aws/amazon-neptune-gremlin-java-sigv4` | — | — | **Archived and deprecated**: "This library is deprecated and no longer needed"; use TinkerPop's `handshakeInterceptor`/`requestInterceptor` [^ed-28] |
+
+Engine versions 1.1.0.0 and older are marked "deprecated" [^ed-18]. The 1.2.x rows show an end-of-life date of 2026-12-04 but still read "active" on 2026-12-11 [^ed-18].
+
+**Algorithms.** Split by product.
+- **Neptune Analytics:** built in, exposed as openCypher procedures. "Over 25 optimized graph algorithms and variants in the 5 most popular categories" [^ed-29]: pathfinding (BFS, SSSP, top-K and source-target shortest path, EgoNet), centrality (degree, PageRank, closeness, eigenvector), similarity (common/total neighbors, Jaccard, overlap), clustering and community (WCC, SCC, label propagation, Louvain, Leiden) and vector similarity search (HNSW) [^ed-29]. One vector index per graph, dimension 1–65,535, defined only at graph creation. Vector updates are not transactional [^ed-30].
+- **Neptune Database:** no built-in algorithm library is listed. Neptune ML adds GNNs (SageMaker and DGL) for node/edge classification and regression and link prediction, plus KG embeddings (TransE, DistMult, RotatE) [^ed-31].
+- No OSS/EE split (managed only). No public algorithm roadmap is documented.
+
+**Extensibility.** No user-defined procedures, functions or plugins are documented. Gremlin "does not support Lambda Steps", and scripts "must contain only the Gremlin language — not arbitrary Groovy or Java code" [^ed-32]. Storage, index and auth are fixed by the service (auth is IAM SigV4). The vendor procedures (`neptune.algo`) are not user-extensible [^ed-29]. Security implication: no in-engine user code runs, which removes a class of injection and sandbox-escape risk. The cost is no server-side extension point; custom logic runs client-side or in other AWS services.
+
+**Client protocols.**
+
+| Protocol | Product | Encoding | Notes |
+|---|---|---|---|
+| Gremlin over WebSocket | Database | GraphBinary or GraphSON v2/v3 | GraphSON v2 "only works with WebSockets" [^ed-32] |
+| Gremlin HTTPS REST | Database | JSON (GraphSON v3 untyped preferred) | [^ed-19][^ed-32] |
+| openCypher over Bolt (TCP only, no Bolt-over-WebSocket) | Database | Binary PackStream | Max 1,000 connections (512 on t3/t4g.medium); idle close after 20 min; no ALB in front [^ed-33] |
+| openCypher HTTPS | Database | JSON | (§5.10) |
+| SPARQL 1.1 HTTP | Database | SPARQL results formats | (§5.10) |
+| Data API `ExecuteQuery` (HTTPS, CLI, SDK) | Analytics | JSON; only `OPEN_CYPHER` | Bolt, Gremlin and SPARQL are not documented for Analytics [^ed-34][^ed-35] |
+
+- **Security.** "Neptune only allows … connections through HTTPS", TLS ≥ 1.2, TLS 1.3 from engine 1.3.2.0. Endpoints from engine 1.0.4.0 "only support HTTPS requests" [^ed-36]. There is no plaintext mode on current engines. IAM SigV4 auth is optional: without IAM DB auth, Bolt accepts `AuthTokens.none()` [^ed-33]. With IAM, Bolt connections are closed "a few minutes more than 10 days" after opening, and some drivers (Python, .NET, JavaScript, Go) "did not initially support" automatic SigV4 token renewal [^ed-33]. No client-certificate (mTLS) option is documented (§1.3). Verdict: **adequate for production when IAM database authentication is enabled and access is limited to the VPC** (private subnets, security groups). Without IAM auth, any host that can reach the endpoint can query.
+- **Performance.** Gremlin GraphBinary over WebSocket and Bolt are binary and connection-oriented. Both suit pooled, long-lived connections; Bolt sessions "are not thread-safe" [^ed-33]. HTTPS REST/JSON is simpler but pays per-request HTTP and JSON costs. Gremlin sessions are capped at 10 minutes [^ed-32]. Neptune Analytics offers only HTTPS request/response [^ed-34]. Not measured in our harness (desk research).
+
+#### Azure Cosmos DB for Apache Gremlin
+
+**Language and runtime.** Managed, closed-source service. The implementation language and runtime of the Gremlin engine are **not publicly disclosed** and not publicly inspectable; the compatibility page describes behaviour, not internals [^ed-37]. Sizing is in request units (RU/s), not heap or memory settings (§5.9), so GC, footprint and warm-up trade-offs cannot be assessed. Security patching is Microsoft's responsibility; no engine version lifecycle is exposed to users (§5.9). The client-side supply chain is the Apache TinkerPop drivers, pinned to an old line (below).
+
+**Library and feature health.** No retirement notice. Every Gremlin page carries banners steering readers to Graph in Microsoft Fabric (OLAP or migrating Gremlin applications) and to Cosmos DB for NoSQL (high-scale scenarios) [^ed-38].
+
+| Component | Recommended / latest | Date | Status |
+|---|---|---|---|
+| TinkerPop drivers (.NET, Java, Python, Node.js, console) | **3.4.13** recommended; "3.5.*, 3.6.* have known compatibility issues" [^ed-37] | 3.4.13 tagged 2022-01-10 [^ed-39] | Pinned roughly four years behind TinkerPop 3.8.3 (2026-11-23) [^ed-20] |
+| PHP (`brightzone/gremlin-php`) | 3.1.0 [^ed-37] | — | Third-party |
+| Go (`supplyon/gremcos`) | v0.1.40 | last push 2024-10-25 | Community library ("doesn't offer any support or maintain the library") [^ed-37]; **repository archived** [^ed-40] |
+| Graph bulk executor sample (`Azure-Samples/azure-cosmos-graph-bulk-executor`) | — | last push 2022-07-26 | Still referenced by the docs [^ed-41]; **repository archived** [^ed-42] |
+| Legacy Spark connector (`Azure/azure-cosmosdb-spark`, 2.4) | — | — | **Archived**; "deprecated and is no longer being supported" [^ed-43] |
+| `Microsoft.Azure.Graphs` (.NET) | — | — | FAQ: "the recommended option is to use drivers supported by Apache" [^ed-44] |
+
+Health verdict: the service runs, but the Gremlin surface is effectively frozen. Drivers are pinned to 3.4.x, several adjacent tools are archived, and the docs point new work elsewhere.
+
+**Algorithms.** None built in. No PageRank, shortest-path procedure, community or similarity library is documented. "Computer methods can be implemented via the Spark connector" [^ed-37]. `repeat()` traversals are capped (§5.9). Vector search is not documented for the Gremlin API. Microsoft points OLAP graph work to Graph in Microsoft Fabric, which "includes built-in graph analytics algorithms" but lists none on its overview and uses GQL, not Gremlin [^ed-45]. No OSS/EE split. No public roadmap documented for the Gremlin API.
+
+**Extensibility.** No user extension points for Gremlin. Lambdas "aren't currently supported", and bytecode (GLV fluent) traversals are not supported [^ed-37][^ed-44]. Stored procedures, triggers or UDFs are not documented for the Gremlin API; the Gremlin FAQ does not mention them [^ed-44]. Storage, indexing (all properties auto-indexed) and auth are fixed by the service (§5.9). Security implication: no in-engine user code, so no sandbox to escape, but also no server-side customisation.
+
+**Client protocols.**
+- **Gremlin Server protocol over secure WebSocket only.** Endpoint `<account>.gremlin.cosmos.azure.com:443` with `enableSsl: true` [^ed-46][^ed-47]. The FAQ shows a different host form (`<account>.gremlin.cosmosdb.azure.com`) [^ed-44]. Serialisation is JSON. GraphSON v2 is required; "GraphSONv3 serializer isn't currently supported" [^ed-37]. There is no binary (GraphBinary) or bytecode path [^ed-37].
+- **Auth over the wire:** SASL-style username `/dbs/<db>/colls/<graph>` with the account key as password, inside TLS [^ed-46][^ed-47]. No per-user identity or Entra data-plane RBAC for Gremlin (§1.3).
+- **TLS:** service-wide minimum TLS 1.2; "Graph: TLS 1.2" is the per-API setting; TLS 1.3 enabled since 31 March 2025 [^ed-48]. All accounts must use TLS 1.2 or higher from 31 August 2025 [^ed-48]. The page does not document a non-TLS mode. No client-certificate (mTLS) option is documented.
+- **Verdict:** wire encryption is adequate. **Production use needs the account key in a secret store with rotation (primary/secondary), private endpoints, and acceptance that every client holds a full-account credential** (§1.3).
+- **Performance.** JSON GraphSON v2 over WebSocket is text-based and heavier than binary protocols. Traversals execute breadth-first [^ed-37]. Idle connections are closed after 30 minutes [^ed-44]. Pool settings are not documented on the pages checked. Per-query cost is metered in RUs (§5.9). Not measured in our harness (desk research).
+
+[^ea-1]: GitHub languages API, neo4j/neo4j — https://api.github.com/repos/neo4j/neo4j/languages — accessed 2026-12-11
+[^ea-2]: neo4j/neo4j repository (README.asciidoc, pom.xml), branch release/2026.11 — https://github.com/neo4j/neo4j/tree/release/2026.11 — accessed 2026-12-11
+[^ea-3]: Neo4j Operations Manual: Memory configuration — https://neo4j.com/docs/operations-manual/current/performance/memory-configuration/ — accessed 2026-12-11
+[^ea-4]: Neo4j Trust Center (Responsible Disclosure, Trust Center Updates) — https://trust.neo4j.com/ — accessed 2026-12-11
+[^ea-5]: neo4j/neo4j GitHub security advisories (none published) — https://github.com/neo4j/neo4j/security/advisories — accessed 2026-12-11
+[^ea-6]: neo4j/neo4j tags (2026.11.0, 5.26.35) — https://github.com/neo4j/neo4j/tags — accessed 2026-12-11
+[^ea-7]: neo4j/neo4j commit history, release/2026.11 — https://github.com/neo4j/neo4j/commits/release/2026.11 — accessed 2026-12-11
+[^ea-8]: neo4j-java-driver releases — https://github.com/neo4j/neo4j-java-driver/releases — accessed 2026-12-11
+[^ea-9]: neo4j-python-driver releases — https://github.com/neo4j/neo4j-python-driver/releases — accessed 2026-12-11
+[^ea-10]: neo4j-javascript-driver releases — https://github.com/neo4j/neo4j-javascript-driver/releases — accessed 2026-12-11
+[^ea-11]: neo4j-go-driver releases — https://github.com/neo4j/neo4j-go-driver/releases — accessed 2026-12-11
+[^ea-12]: neo4j-dotnet-driver releases — https://github.com/neo4j/neo4j-dotnet-driver/releases — accessed 2026-12-11
+[^ea-13]: neo4j/apoc releases — https://github.com/neo4j/apoc/releases — accessed 2026-12-11
+[^ea-14]: neo4j/graph-data-science releases — https://github.com/neo4j/graph-data-science/releases — accessed 2026-12-11
+[^ea-15]: neo4j-kafka-connector releases — https://github.com/neo4j/neo4j-kafka-connector/releases — accessed 2026-12-11
+[^ea-16]: neo4j-spark-connector releases — https://github.com/neo4j/neo4j-spark-connector/releases — accessed 2026-12-11
+[^ea-17]: neo4j-graphrag-python releases — https://github.com/neo4j/neo4j-graphrag-python/releases — accessed 2026-12-11
+[^ea-18]: neo4j/helm-charts releases — https://github.com/neo4j/helm-charts/releases — accessed 2026-12-11
+[^ea-19]: neo4j-contrib/neo4j-streams (archived repository) — https://github.com/neo4j-contrib/neo4j-streams — accessed 2026-12-11
+[^ea-20]: Neo4j HTTP API documentation (deprecated in 5.26) — https://neo4j.com/docs/http-api/current/ — accessed 2026-12-11
+[^ea-21]: Neo4j Graph Data Science: Introduction (editions) — https://neo4j.com/docs/graph-data-science/current/introduction/ — accessed 2026-12-11
+[^ea-22]: Neo4j Graph Data Science: Algorithms — https://neo4j.com/docs/graph-data-science/current/algorithms/ — accessed 2026-12-11
+[^ea-23]: Neo4j Java Reference: User-defined procedures — https://neo4j.com/docs/java-reference/current/extending-neo4j/procedures/ — accessed 2026-12-11
+[^ea-24]: Neo4j Operations Manual: Securing extensions — https://neo4j.com/docs/operations-manual/current/security/securing-extensions/ — accessed 2026-12-11
+[^ea-25]: Neo4j Java Reference: Authentication and authorization plugins — https://neo4j.com/docs/java-reference/current/extending-neo4j/security-plugins/ — accessed 2026-12-11
+[^ea-26]: Neo4j Bolt protocol documentation — https://neo4j.com/docs/bolt/current/bolt/ — accessed 2026-12-11
+[^ea-27]: Neo4j Operations Manual: Configure connectors — https://neo4j.com/docs/operations-manual/current/configuration/connectors/ — accessed 2026-12-11
+[^ea-28]: Neo4j Query API documentation — https://neo4j.com/docs/query-api/current/ — accessed 2026-12-11
+[^ea-29]: Neo4j Operations Manual: SSL framework — https://neo4j.com/docs/operations-manual/current/security/ssl-framework/ — accessed 2026-12-11
+[^ea-30]: Neo4j Python Driver Manual: Performance recommendations — https://neo4j.com/docs/python-manual/current/performance/ — accessed 2026-12-11
+[^ea-31]: GitHub languages API, memgraph/memgraph — https://api.github.com/repos/memgraph/memgraph/languages — accessed 2026-12-11
+[^ea-32]: Memgraph docs: Storage memory usage — https://memgraph.com/docs/fundamentals/storage-memory-usage — accessed 2026-12-11
+[^ea-33]: Memgraph docs: C++ API for query modules — https://memgraph.com/docs/custom-query-modules/cpp — accessed 2026-12-11
+[^ea-34]: memgraph/memgraph security policy page — https://github.com/memgraph/memgraph/security/policy — accessed 2026-12-11
+[^ea-35]: memgraph/memgraph GitHub security advisories (none published) — https://github.com/memgraph/memgraph/security/advisories — accessed 2026-12-11
+[^ea-36]: memgraph/memgraph GitHub releases (v3.14.0 release notes) — https://github.com/memgraph/memgraph/releases — accessed 2026-12-11
+[^ea-37]: Memgraph docs: Release notes (v3.15.0) — https://memgraph.com/docs/release-notes — accessed 2026-12-11
+[^ea-38]: memgraph/memgraph commit history, master — https://github.com/memgraph/memgraph/commits/master — accessed 2026-12-11
+[^ea-39]: memgraph/mage (archived repository, README merge notice) — https://github.com/memgraph/mage — accessed 2026-12-11
+[^ea-40]: Memgraph docs: Advanced algorithms — https://memgraph.com/docs/advanced-algorithms — accessed 2026-12-11
+[^ea-41]: memgraph/mgcxx (archived repository) — https://github.com/memgraph/mgcxx — accessed 2026-12-11
+[^ea-42]: Memgraph docs: Client libraries — https://memgraph.com/docs/client-libraries — accessed 2026-12-11
+[^ea-43]: Memgraph docs: Python client quick start — https://memgraph.com/docs/client-libraries/python — accessed 2026-12-11
+[^ea-44]: memgraph/pymgclient releases — https://github.com/memgraph/pymgclient/releases — accessed 2026-12-11
+[^ea-45]: memgraph/mgclient releases — https://github.com/memgraph/mgclient/releases — accessed 2026-12-11
+[^ea-46]: memgraph/rsmgclient releases — https://github.com/memgraph/rsmgclient/releases — accessed 2026-12-11
+[^ea-47]: memgraph/gqlalchemy releases — https://github.com/memgraph/gqlalchemy/releases — accessed 2026-12-11
+[^ea-48]: memgraph/mgconsole releases — https://github.com/memgraph/mgconsole/releases — accessed 2026-12-11
+[^ea-49]: memgraph/helm-charts releases — https://github.com/memgraph/helm-charts/releases — accessed 2026-12-11
+[^ea-50]: memgraph/nodemgclient repository — https://github.com/memgraph/nodemgclient — accessed 2026-12-11
+[^ea-51]: Memgraph docs: Available algorithms — https://memgraph.com/docs/advanced-algorithms/available-algorithms — accessed 2026-12-11
+[^ea-52]: Memgraph docs: Vector search — https://memgraph.com/docs/querying/vector-search — accessed 2026-12-11
+[^ea-53]: Memgraph docs: Custom query modules — https://memgraph.com/docs/custom-query-modules — accessed 2026-12-11
+[^ea-54]: Memgraph docs: Rust API for query modules — https://memgraph.com/docs/custom-query-modules/rust — accessed 2026-12-11
+[^ea-55]: Memgraph docs: Auth system integrations — https://memgraph.com/docs/database-management/authentication-and-authorization/auth-system-integrations — accessed 2026-12-11
+[^ea-56]: Memgraph docs: SSL encryption — https://memgraph.com/docs/database-management/ssl-encryption — accessed 2026-12-11
+[^ea-57]: Memgraph docs: Monitoring — https://memgraph.com/docs/database-management/monitoring — accessed 2026-12-11
+[^ea-58]: FalkorDB v6.0.0 release notes — https://github.com/FalkorDB/FalkorDB/releases/tag/v6.0.0 — accessed 2026-12-11
+[^ea-59]: GitHub languages API, FalkorDB/FalkorDB — https://api.github.com/repos/FalkorDB/FalkorDB/languages — accessed 2026-12-11
+[^ea-60]: FalkorDB README (main) — https://github.com/FalkorDB/FalkorDB/blob/main/README.md — accessed 2026-12-11
+[^ea-61]: FalkorDB GitHub releases — https://github.com/FalkorDB/FalkorDB/releases — accessed 2026-12-11
+[^ea-62]: FalkorDB docs: Configuration — https://docs.falkordb.com/configuration.html — accessed 2026-12-11
+[^ea-63]: FalkorDB/FalkorDB repository root (main; .gitmodules, fuzz, proofs; no SECURITY.md) — https://github.com/FalkorDB/FalkorDB — accessed 2026-12-11
+[^ea-64]: FalkorDB Cargo.toml (main) — https://github.com/FalkorDB/FalkorDB/blob/main/Cargo.toml — accessed 2026-12-11
+[^ea-65]: FalkorDB/FalkorDB GitHub security advisories (none published) — https://github.com/FalkorDB/FalkorDB/security/advisories — accessed 2026-12-11
+[^ea-66]: FalkorDB v4.24.0 release notes — https://github.com/FalkorDB/FalkorDB/releases/tag/v4.24.0 — accessed 2026-12-11
+[^ea-67]: FalkorDB/FalkorDB commit history, main — https://github.com/FalkorDB/FalkorDB/commits/main — accessed 2026-12-11
+[^ea-68]: FalkorDB/falkordb-rs-next-gen (archived repository) — https://github.com/FalkorDB/falkordb-rs-next-gen — accessed 2026-12-11
+[^ea-69]: FalkorDB docs: Client libraries — https://docs.falkordb.com/getting-started/clients.html — accessed 2026-12-11
+[^ea-70]: FalkorDB/falkordb-py releases — https://github.com/FalkorDB/falkordb-py/releases — accessed 2026-12-11
+[^ea-71]: FalkorDB/falkordb-ts releases — https://github.com/FalkorDB/falkordb-ts/releases — accessed 2026-12-11
+[^ea-72]: FalkorDB/JFalkorDB releases — https://github.com/FalkorDB/JFalkorDB/releases — accessed 2026-12-11
+[^ea-73]: FalkorDB/falkordb-rs releases — https://github.com/FalkorDB/falkordb-rs/releases — accessed 2026-12-11
+[^ea-74]: FalkorDB/falkordb-go releases — https://github.com/FalkorDB/falkordb-go/releases — accessed 2026-12-11
+[^ea-75]: FalkorDB/NFalkorDB releases — https://github.com/FalkorDB/NFalkorDB/releases — accessed 2026-12-11
+[^ea-76]: FalkorDB/GraphRAG-SDK releases — https://github.com/FalkorDB/GraphRAG-SDK/releases — accessed 2026-12-11
+[^ea-77]: FalkorDB/falkordb-browser releases — https://github.com/FalkorDB/falkordb-browser/releases — accessed 2026-12-11
+[^ea-78]: FalkorDB/FalkorDB-MCPServer releases — https://github.com/FalkorDB/FalkorDB-MCPServer/releases — accessed 2026-12-11
+[^ea-79]: FalkorDB docs: Algorithms — https://docs.falkordb.com/algorithms/ — accessed 2026-12-11
+[^ea-80]: FalkorDB docs: Indexing — https://docs.falkordb.com/cypher/indexing — accessed 2026-12-11
+[^ea-81]: FalkorDB docs: User-defined functions — https://docs.falkordb.com/udfs/ — accessed 2026-12-11
+[^ea-82]: Redis docs: ACL — https://redis.io/docs/latest/operate/oss_and_stack/management/security/acl/ — accessed 2026-12-11
+[^ea-83]: FalkorDB docs: Bolt support — https://docs.falkordb.com/bolt_support.html — accessed 2026-12-11
+[^ea-84]: FalkorDB v4.20.0 release notes ("remove bolt support") — https://github.com/FalkorDB/FalkorDB/releases/tag/v4.20.0 — accessed 2026-12-11
+[^ea-85]: FalkorDB src/config.rs at v6.2.1 (BOLT_PORT "accepted and unused") — https://github.com/FalkorDB/FalkorDB/blob/v6.2.1/src/config.rs — accessed 2026-12-11
+[^ea-86]: Redis docs: TLS — https://redis.io/docs/latest/operate/oss_and_stack/management/security/encryption/ — accessed 2026-12-11
+[^ea-87]: Redis docs: Pipelining — https://redis.io/docs/latest/develop/use/pipelining/ — accessed 2026-12-11
+[^eb-1]: GitHub vesoft-inc/nebula repository (languages, releases) — https://github.com/vesoft-inc/nebula — accessed 2026-12-11
+[^eb-2]: NebulaGraph 3.8.0 docs, Prepare resources — https://docs.nebula-graph.io/3.8.0/4.deployment-and-installation/1.resource-preparations/ — accessed 2026-12-11
+[^eb-3]: vesoft-inc/nebula Thrift IDL directory src/interface — https://github.com/vesoft-inc/nebula/tree/master/src/interface — accessed 2026-12-11
+[^eb-4]: NebulaGraph 3.8.0 docs, Storage service configuration (memory tracker) — https://docs.nebula-graph.io/3.8.0/5.configurations-and-logs/1.configurations/4.storage-config/ — accessed 2026-12-11
+[^eb-5]: CISA et al., The Case for Memory Safe Roadmaps — https://www.cisa.gov/resources-tools/resources/case-memory-safe-roadmaps — accessed 2026-12-11
+[^eb-6]: vesoft-inc/nebula security advisories — https://github.com/vesoft-inc/nebula/security/advisories — accessed 2026-12-11
+[^eb-7]: vesoft-inc/nebula commit history (master) — https://github.com/vesoft-inc/nebula/commits/master — accessed 2026-12-11
+[^eb-8]: vesoft-inc/nebula milestones — https://github.com/vesoft-inc/nebula/milestones — accessed 2026-12-11
+[^eb-9]: nebula-python releases and v5.3.0 pyproject.toml — https://github.com/vesoft-inc/nebula-python/releases — accessed 2026-12-11
+[^eb-10]: nebula-java releases and v5.3.3 client/pom.xml — https://github.com/vesoft-inc/nebula-java/releases — accessed 2026-12-11
+[^eb-11]: nebula-go releases and v5.3.0 go.mod — https://github.com/vesoft-inc/nebula-go/releases — accessed 2026-12-11
+[^eb-12]: nebula-cpp releases — https://github.com/vesoft-inc/nebula-cpp/releases — accessed 2026-12-11
+[^eb-13]: nebula-python README, Compatibility Matrix — https://github.com/vesoft-inc/nebula-python — accessed 2026-12-11
+[^eb-14]: nebula-spark-connector releases — https://github.com/vesoft-inc/nebula-spark-connector/releases — accessed 2026-12-11
+[^eb-15]: nebula-flink-connector releases — https://github.com/vesoft-inc/nebula-flink-connector/releases — accessed 2026-12-11
+[^eb-16]: nebula-operator releases — https://github.com/vesoft-inc/nebula-operator/releases — accessed 2026-12-11
+[^eb-17]: nebula-algorithm repository and releases — https://github.com/vesoft-inc/nebula-algorithm — accessed 2026-12-11
+[^eb-18]: nebula-exchange repository and releases — https://github.com/vesoft-inc/nebula-exchange — accessed 2026-12-11
+[^eb-19]: Archived repositories vesoft-inc/nebula-graph and vesoft-inc/nebula-storage — https://github.com/vesoft-inc/nebula-graph ; https://github.com/vesoft-inc/nebula-storage — accessed 2026-12-11
+[^eb-20]: Repositories nebula-http-gateway, nebula-console, nebula-studio, nebula-rust, nebula-contrib/nebula-node — https://github.com/vesoft-inc/nebula-http-gateway ; https://github.com/vesoft-inc/nebula-console ; https://github.com/vesoft-inc/nebula-studio ; https://github.com/vesoft-inc/nebula-rust ; https://github.com/nebula-contrib/nebula-node — accessed 2026-12-11
+[^eb-21]: NebulaGraph 3.8.0 docs, NebulaGraph Algorithm — https://docs.nebula-graph.io/3.8.0/graph-computing/nebula-algorithm/ — accessed 2026-12-11
+[^eb-22]: vesoft-inc/nebula UDF loader and defaults (FunctionUdfManager.cpp, FunctionManager.cpp, conf/nebula-graphd.conf.default) — https://github.com/vesoft-inc/nebula/blob/master/src/common/function/FunctionUdfManager.cpp ; https://github.com/vesoft-inc/nebula/blob/master/conf/nebula-graphd.conf.default — accessed 2026-12-11
+[^eb-23]: NebulaGraph 3.8.0 docs, Deploy full-text index (Elasticsearch) — https://docs.nebula-graph.io/3.8.0/4.deployment-and-installation/6.deploy-text-based-index/2.deploy-es/ — accessed 2026-12-11
+[^eb-24]: vesoft-inc/nebula GraphFlags.cpp (enable_authorize, auth_type) — https://github.com/vesoft-inc/nebula/blob/master/src/graph/service/GraphFlags.cpp — accessed 2026-12-11
+[^eb-25]: NebulaGraph 3.8.0 docs, Clients overview — https://docs.nebula-graph.io/3.8.0/14.client/1.nebula-client/ — accessed 2026-12-11
+[^eb-26]: NebulaGraph 3.8.0 docs, SSL encryption — https://docs.nebula-graph.io/3.8.0/7.data-security/4.ssl/ — accessed 2026-12-11
+[^eb-27]: TigerGraph 4.2 docs, Internal architecture — https://www.tigergraph.com/docs/tigergraph-server/4.2/intro/internal-architecture — accessed 2026-12-11
+[^eb-28]: TigerGraph Server 4.2 release notes — https://www.tigergraph.com/docs/tigergraph-server/4.2/release-notes/ — accessed 2026-12-11
+[^eb-29]: TigerGraph 4.2 docs, Security (vulnerability remediation) — https://www.tigergraph.com/docs/tigergraph-server/4.2/security/ — accessed 2026-12-11
+[^eb-30]: TigerGraph Server current (4.3) release notes — https://www.tigergraph.com/docs/tigergraph-server/current/release-notes/ — accessed 2026-12-11
+[^eb-31]: TigerGraph Release and Lifecycle Policy — https://www.tigergraph.com/docs/home/reference/release-and-lifecycle-policy — accessed 2026-12-11
+[^eb-32]: pyTigerGraph releases and pyproject.toml — https://github.com/tigergraph/pyTigerGraph — accessed 2026-12-11
+[^eb-33]: tigergraph-mcp releases — https://github.com/tigergraph/tigergraph-mcp/releases — accessed 2026-12-11
+[^eb-34]: tigergraph/graphrag releases — https://github.com/tigergraph/graphrag/releases — accessed 2026-12-11
+[^eb-35]: TigerGraph JDBC driver README (ecosys) — https://github.com/tigergraph/ecosys/tree/master/tools/etl/tg-jdbc-driver — accessed 2026-12-11
+[^eb-36]: tigergraph/gsql-graph-algorithms repository (branches, releases, algorithms folder) — https://github.com/tigergraph/gsql-graph-algorithms — accessed 2026-12-11
+[^eb-37]: tigergraph/agent-skills (archived) — https://github.com/tigergraph/agent-skills — accessed 2026-12-11
+[^eb-38]: TigerGraph GSQL Graph Data Science Library, Introduction — https://www.tigergraph.com/docs/graph-ml/current/intro/ — accessed 2026-12-11
+[^eb-39]: tigergraph/tg-gnn repository — https://github.com/tigergraph/tg-gnn — accessed 2026-12-11
+[^eb-40]: TigerGraph 4.2 docs, Comparison of editions — https://www.tigergraph.com/docs/tigergraph-server/4.2/intro/comparison-of-editions — accessed 2026-12-11
+[^eb-41]: TigerGraph GSQL reference, Query user-defined functions — https://www.tigergraph.com/docs/gsql-ref/current/querying/func/query-user-defined-functions — accessed 2026-12-11
+[^eb-42]: TigerGraph docs, REST API — https://www.tigergraph.com/docs/tigergraph-server/current/API/ — accessed 2026-12-11
+[^eb-43]: pyTigerGraph docs, Introduction — https://www.tigergraph.com/docs/pytigergraph/current/intro/ — accessed 2026-12-11
+[^eb-44]: TigerGraph docs (current), Encrypting connections — https://www.tigergraph.com/docs/tigergraph-server/current/security/encrypting-connections — accessed 2026-12-11
+[^eb-45]: GitHub JanusGraph/janusgraph repository (languages, releases, commits) — https://github.com/JanusGraph/janusgraph — accessed 2026-12-11
+[^eb-46]: JanusGraph docs, JanusGraph Server — https://docs.janusgraph.org/operations/server/ — accessed 2026-12-11
+[^eb-47]: JanusGraph docs, Changelog — https://docs.janusgraph.org/changelog/ — accessed 2026-12-11
+[^eb-48]: JanusGraph docs, Storage backends — https://docs.janusgraph.org/storage-backend/ — accessed 2026-12-11
+[^eb-49]: JanusGraph docs, Index backends — https://docs.janusgraph.org/index-backend/ — accessed 2026-12-11
+[^eb-50]: JanusGraph security policy and advisories — https://github.com/JanusGraph/janusgraph/security — accessed 2026-12-11
+[^eb-51]: Apache TinkerPop downloads — https://tinkerpop.apache.org/download.html — accessed 2026-12-11
+[^eb-52]: GitHub apache/tinkerpop repository (languages, commits) — https://github.com/apache/tinkerpop — accessed 2026-12-11
+[^eb-53]: JanusGraph Python and .NET client repositories — https://github.com/JanusGraph/janusgraph-python ; https://github.com/JanusGraph/janusgraph-dotnet — accessed 2026-12-11
+[^eb-54]: JanusGraph/janusgraph-docker (archived) and janusgraph-dist/docker — https://github.com/JanusGraph/janusgraph-docker ; https://github.com/JanusGraph/janusgraph/tree/master/janusgraph-dist/docker — accessed 2026-12-11
+[^eb-55]: JanusGraph milestones — https://github.com/JanusGraph/janusgraph/milestones — accessed 2026-12-11
+[^eb-56]: JanusGraph docs, JanusGraph with TinkerPop's Hadoop-Gremlin — https://docs.janusgraph.org/advanced-topics/hadoop/ — accessed 2026-12-11
+[^eb-57]: Apache TinkerPop reference documentation (VertexProgram, pageRank/peerPressure steps) — https://tinkerpop.apache.org/docs/current/reference/ — accessed 2026-12-11
+[^eb-58]: Apache TinkerPop 3.8.3 gremlin-applications.asciidoc (Gremlin Server configuration, security, script execution) — https://github.com/apache/tinkerpop/blob/3.8.3/docs/src/reference/gremlin-applications.asciidoc — accessed 2026-12-11
+[^eb-59]: JanusGraph v1.2.0 conf/gremlin-server/gremlin-server.yaml — https://github.com/JanusGraph/janusgraph/blob/v1.2.0/janusgraph-dist/src/assembly/static/conf/gremlin-server/gremlin-server.yaml — accessed 2026-12-11
+[^ec-1]: GitHub API, ArcadeData/arcadedb language breakdown — https://api.github.com/repos/ArcadeData/arcadedb/languages — accessed 2026-12-11
+[^ec-2]: ArcadeDB releases (GitHub) — https://github.com/ArcadeData/arcadedb/releases — accessed 2026-12-11
+[^ec-3]: ArcadeDB commit history, main branch — https://github.com/ArcadeData/arcadedb/commits/main — accessed 2026-12-11
+[^ec-4]: ArcadeDB GitHub security advisories — https://github.com/ArcadeData/arcadedb/security/advisories — accessed 2026-12-11
+[^ec-5]: ArcadeDB 26.12.1 release notes — https://github.com/ArcadeData/arcadedb/releases/tag/26.12.1 — accessed 2026-12-11
+[^ec-6]: ArcadeDB docs, Performance Tuning (source) — https://github.com/ArcadeData/arcadedb-docs/blob/main/src/main/asciidoc/how-to/operations/performance-tuning.adoc — accessed 2026-12-11
+[^ec-7]: ArcadeDB docs, Settings reference (source) — https://github.com/ArcadeData/arcadedb-docs/blob/main/src/main/asciidoc/reference/settings.adoc — accessed 2026-12-11
+[^ec-8]: ArcadeDB docs, Graph Algorithms (source) — https://github.com/ArcadeData/arcadedb-docs/blob/main/src/main/asciidoc/reference/graph-algorithms/chapter.adoc — accessed 2026-12-11
+[^ec-9]: ArcadeDB docs, Graph OLAP Engine (source) — https://github.com/ArcadeData/arcadedb-docs/blob/main/src/main/asciidoc/how-to/data-modeling/graph-olap.adoc — accessed 2026-12-11
+[^ec-10]: ArcadeDB docs, SQL Custom Functions (source) — https://github.com/ArcadeData/arcadedb-docs/blob/main/src/main/asciidoc/reference/sql/sql-custom-functions.adoc — accessed 2026-12-11
+[^ec-11]: ArcadeDB docs, PostgreSQL Wire Protocol (source) — https://github.com/ArcadeData/arcadedb-docs/blob/main/src/main/asciidoc/how-to/connectivity/postgres.adoc — accessed 2026-12-11
+[^ec-12]: ArcadeDB docs, MongoDB protocol (source) — https://github.com/ArcadeData/arcadedb-docs/blob/main/src/main/asciidoc/reference/mongodb-ql/mongo.adoc — accessed 2026-12-11
+[^ec-13]: ArcadeDB docs, gRPC API (source) — https://github.com/ArcadeData/arcadedb-docs/blob/main/src/main/asciidoc/reference/grpc-api.adoc — accessed 2026-12-11
+[^ec-14]: ArcadeData GitHub organisation repositories — https://github.com/orgs/ArcadeData/repositories — accessed 2026-12-11
+[^ec-15]: arcadedb-python releases — https://github.com/ArcadeData/arcadedb-python/releases — accessed 2026-12-11
+[^ec-16]: ArcadeDB source, AlgoPageRank.java at tag 26.12.1 — https://github.com/ArcadeData/arcadedb/blob/26.12.1/engine/src/main/java/com/arcadedb/query/opencypher/procedures/algo/AlgoPageRank.java — accessed 2026-12-11
+[^ec-17]: ArcadeDB open milestones — https://github.com/ArcadeData/arcadedb/milestones — accessed 2026-12-11
+[^ec-18]: ArcadeDB docs, Neo4j BOLT Protocol (source) — https://github.com/ArcadeData/arcadedb-docs/blob/main/src/main/asciidoc/how-to/connectivity/bolt.adoc — accessed 2026-12-11
+[^ec-19]: Stardog Platform release notes — https://docs.stardog.com/release-notes/stardog-platform — accessed 2026-12-11
+[^ec-20]: Stardog Capacity Planning — https://docs.stardog.com/operating-stardog/server-administration/capacity-planning — accessed 2026-12-11
+[^ec-21]: Stardog Memory Management — https://docs.stardog.com/operating-stardog/server-administration/memory-management — accessed 2026-12-11
+[^ec-22]: stardog-union GitHub organisation repositories — https://github.com/orgs/stardog-union/repositories — accessed 2026-12-11
+[^ec-23]: pystardog releases — https://github.com/stardog-union/pystardog/releases — accessed 2026-12-11
+[^ec-24]: stardog.js tags — https://github.com/stardog-union/stardog.js/tags — accessed 2026-12-11
+[^ec-25]: Stardog helm-charts repository (archived) — https://github.com/stardog-union/helm-charts — accessed 2026-12-11
+[^ec-26]: kube-stardog-stack releases — https://github.com/stardog-oss/kube-stardog-stack/releases — accessed 2026-12-11
+[^ec-27]: stardog-graviton repository (archived, deprecated) — https://github.com/stardog-union/stardog-graviton — accessed 2026-12-11
+[^ec-28]: Stardog Graph Analytics algorithms — https://docs.stardog.com/graph-analytics/algorithms — accessed 2026-12-11
+[^ec-29]: Stardog Graph Analytics setup — https://docs.stardog.com/graph-analytics/setup — accessed 2026-12-11
+[^ec-30]: Stardog Path Queries — https://docs.stardog.com/query-stardog/path-queries — accessed 2026-12-11
+[^ec-31]: Stardog Similarity Search tutorial (deprecated) — https://docs.stardog.com/tutorials/similarity-search — accessed 2026-12-11
+[^ec-32]: Stardog Query Functions extension — https://docs.stardog.com/developing/extending-stardog/query-functions — accessed 2026-12-11
+[^ec-33]: Stardog Aggregates extension — https://docs.stardog.com/developing/extending-stardog/aggregates — accessed 2026-12-11
+[^ec-34]: Stardog HTTP Server extension — https://docs.stardog.com/developing/extending-stardog/http-server — accessed 2026-12-11
+[^ec-35]: Stardog Stored Functions — https://docs.stardog.com/operating-stardog/database-administration/stored-functions — accessed 2026-12-11
+[^ec-36]: Stardog Java programming (SNARL and HTTP APIs) — https://docs.stardog.com/developing/programming-with-stardog/java — accessed 2026-12-11
+[^ec-37]: Stardog Encryption in Transit — https://docs.stardog.com/operating-stardog/security/encryption-in-transit — accessed 2026-12-11
+[^ec-38]: Stardog Configuring the BI Server — https://docs.stardog.com/operating-stardog/configuring-the-bi-server — accessed 2026-12-11
+[^ec-39]: Stardog BI Tools and SQL Queries — https://docs.stardog.com/query-stardog/bi-tools-and-sql-queries — accessed 2026-12-11
+[^ec-40]: Stardog Trust and Security Center — https://www.stardog.com/trust-security-center/ — accessed 2026-12-11
+[^ec-41]: GraphDB 11.5 release notes — https://graphdb.ontotext.com/documentation/11.5/release-notes.html — accessed 2026-12-11
+[^ec-42]: GraphDB 11.5 Requirements — https://graphdb.ontotext.com/documentation/11.5/requirements.html — accessed 2026-12-11
+[^ec-43]: GraphDB 11.5 Configuring GraphDB memory — https://graphdb.ontotext.com/documentation/11.5/configuring-graphdb-memory.html — accessed 2026-12-11
+[^ec-44]: GraphDB 11.5 Vulnerabilities — https://graphdb.ontotext.com/documentation/11.5/vulnerabilities.html — accessed 2026-12-11
+[^ec-45]: Ontotext-AD GitHub organisation repositories — https://github.com/orgs/Ontotext-AD/repositories — accessed 2026-12-11
+[^ec-46]: graphdb.js releases — https://github.com/Ontotext-AD/graphdb.js/releases — accessed 2026-12-11
+[^ec-47]: graphdb-helm releases — https://github.com/Ontotext-AD/graphdb-helm/releases — accessed 2026-12-11
+[^ec-48]: GraphDB 11.5 Graph path search — https://graphdb.ontotext.com/documentation/11.5/graph-path-search.html — accessed 2026-12-11
+[^ec-49]: GraphDB 11.5 Ranking results (RDF Rank) — https://graphdb.ontotext.com/documentation/11.5/ranking-results.html — accessed 2026-12-11
+[^ec-50]: GraphDB 11.5 Semantic similarity searches — https://graphdb.ontotext.com/documentation/11.5/semantic-similarity-searches.html — accessed 2026-12-11
+[^ec-51]: GraphDB 11.5 ChatGPT Retrieval connector — https://graphdb.ontotext.com/documentation/11.5/retrieval-graphdb-connector.html — accessed 2026-12-11
+[^ec-52]: GraphDB 11.5 Licensing (edition matrix) — https://graphdb.ontotext.com/documentation/11.5/licensing.html — accessed 2026-12-11
+[^ec-53]: GraphDB documentation index — https://graphdb.ontotext.com/documentation/ — accessed 2026-12-11
+[^ec-54]: GraphDB 11.5 Plugin API — https://graphdb.ontotext.com/documentation/11.5/plug-in-api.html — accessed 2026-12-11
+[^ec-55]: GraphDB 11.5 JavaScript functions — https://graphdb.ontotext.com/documentation/11.5/javascript-functions.html — accessed 2026-12-11
+[^ec-56]: GraphDB 11.5 Clients and APIs — https://graphdb.ontotext.com/documentation/11.5/clients-and-apis.html — accessed 2026-12-11
+[^ec-57]: GraphDB 11.5 Encryption — https://graphdb.ontotext.com/documentation/11.5/encryption.html — accessed 2026-12-11
+[^ec-58]: GraphDB 11.5 Access control — https://graphdb.ontotext.com/documentation/11.5/access-control.html — accessed 2026-12-11
+[^ec-59]: GraphDB 11.5 Creating a cluster — https://graphdb.ontotext.com/documentation/11.5/creating-a-cluster.html — accessed 2026-12-11
+[^ec-60]: GraphDB 11.5 SQL access over JDBC — https://graphdb.ontotext.com/documentation/11.5/sql-access-over-jdbc.html — accessed 2026-12-11
+[^ec-61]: GraphDB 11.5 Using GraphDB LLM tools with external clients (MCP) — https://graphdb.ontotext.com/documentation/11.5/using-graphdb-llm-tools-with-external-clients.html — accessed 2026-12-11
+[^ec-62]: GraphDB 11.5 GraphQL — https://graphdb.ontotext.com/documentation/11.5/graphql.html — accessed 2026-12-11
+[^ec-63]: graphdb-example-plugin repository — https://github.com/Ontotext-AD/graphdb-example-plugin — accessed 2026-12-11
+[^ec-64]: Ontotext-AD/rdf4j (fork of eclipse-rdf4j/rdf4j) — https://github.com/Ontotext-AD/rdf4j — accessed 2026-12-11
+[^ec-65]: GitHub API, Ontotext-AD/graphdb-workbench language breakdown — https://api.github.com/repos/Ontotext-AD/graphdb-workbench/languages — accessed 2026-12-11
+[^ed-1]: GitHub REST API, noetl/ehgraph language breakdown — https://api.github.com/repos/noetl/ehgraph/languages — accessed 2026-12-11
+[^ed-2]: noetl/ehgraph workspace Cargo.toml — https://github.com/noetl/ehgraph/blob/main/Cargo.toml — accessed 2026-12-11
+[^ed-3]: noetl/ehgraph README — https://github.com/noetl/ehgraph/blob/main/README.md — accessed 2026-12-11
+[^ed-4]: noetl/ehgraph crates/ehgraph-store/src/lock.rs — https://github.com/noetl/ehgraph/blob/main/crates/ehgraph-store/src/lock.rs — accessed 2026-12-11
+[^ed-5]: noetl/ehgraph Cargo.lock — https://github.com/noetl/ehgraph/blob/main/Cargo.lock — accessed 2026-12-11
+[^ed-6]: noetl/ehgraph CI workflow (.github/workflows/ci.yml) — https://github.com/noetl/ehgraph/blob/main/.github/workflows/ci.yml — accessed 2026-12-11
+[^ed-7]: noetl/ehgraph security advisories (none published) — https://github.com/noetl/ehgraph/security/advisories — accessed 2026-12-11
+[^ed-8]: noetl/ehgraph releases (none published) — https://github.com/noetl/ehgraph/releases — accessed 2026-12-11
+[^ed-9]: GitHub REST API, noetl/ehgraph repository metadata (archived, pushed_at, license) — https://api.github.com/repos/noetl/ehgraph — accessed 2026-12-11
+[^ed-10]: noetl/ehgraph commit history (main) — https://github.com/noetl/ehgraph/commits/main — accessed 2026-12-11
+[^ed-11]: noetl/ehgraph wiki: Cypher (support table, Bolt section, roadmap) — https://github.com/noetl/ehgraph/blob/main/docs/wiki/Cypher.md — accessed 2026-12-11
+[^ed-12]: noetl/ehgraph wiki: API and MCP — https://github.com/noetl/ehgraph/blob/main/docs/wiki/API-and-MCP.md — accessed 2026-12-11
+[^ed-13]: noetl/ehgraph wiki: Roadmap — https://github.com/noetl/ehgraph/blob/main/docs/wiki/Roadmap.md — accessed 2026-12-11
+[^ed-14]: noetl/ehgraph wiki: Operations — https://github.com/noetl/ehgraph/blob/main/docs/wiki/Operations.md — accessed 2026-12-11
+[^ed-15]: noetl/ehgraph crates/ehgraph/src/bolt.rs — https://github.com/noetl/ehgraph/blob/main/crates/ehgraph/src/bolt.rs — accessed 2026-12-11
+[^ed-16]: noetl/ehgraph PR #35, "fix(bolt): set TCP_NODELAY on accepted sockets (#33)" (merged 2026-12-10) — https://github.com/noetl/ehgraph/pull/35 — accessed 2026-12-11
+[^ed-17]: noetl/ehgraph issue #33, "Bolt: ~40 ms per request (no TCP_NODELAY, multi-write replies)" (closed 2026-12-10) — https://github.com/noetl/ehgraph/issues/33 — accessed 2026-12-11
+[^ed-18]: Amazon Neptune User Guide, Engine releases — https://docs.aws.amazon.com/neptune/latest/userguide/engine-releases.html — accessed 2026-12-11
+[^ed-19]: Amazon Neptune User Guide, Accessing a Neptune graph with Gremlin (TinkerPop version table) — https://docs.aws.amazon.com/neptune/latest/userguide/access-graph-gremlin.html — accessed 2026-12-11
+[^ed-20]: apache/tinkerpop tag 3.8.3 (commit dated 2026-11-23) — https://github.com/apache/tinkerpop/tree/3.8.3 — accessed 2026-12-11
+[^ed-21]: aws/neptune-gremlin-client releases (v5.0.0, 2026-12-08) — https://github.com/aws/neptune-gremlin-client/releases — accessed 2026-12-11
+[^ed-22]: aws/amazon-neptune-sigv4-signer releases (v5.0.0, 2026-08-20) — https://github.com/aws/amazon-neptune-sigv4-signer/releases — accessed 2026-12-11
+[^ed-23]: aws/graph-notebook releases (5.3.0, 2026-08-05) — https://github.com/aws/graph-notebook/releases — accessed 2026-12-11
+[^ed-24]: aws/graph-explorer releases (v3.3.2, 2026-11-10) — https://github.com/aws/graph-explorer/releases — accessed 2026-12-11
+[^ed-25]: aws/amazon-neptune-for-graphql releases (v2.2.0, 2026-09-21) — https://github.com/aws/amazon-neptune-for-graphql/releases — accessed 2026-12-11
+[^ed-26]: awslabs/nx-neptune releases (v0.10.0, 2026-12-01) — https://github.com/awslabs/nx-neptune/releases — accessed 2026-12-11
+[^ed-27]: aws/amazon-neptune-jdbc-driver releases (v3.0.3, 2024-03-01) — https://github.com/aws/amazon-neptune-jdbc-driver/releases — accessed 2026-12-11
+[^ed-28]: aws/amazon-neptune-gremlin-java-sigv4 (archived; README "Deprecated") — https://github.com/aws/amazon-neptune-gremlin-java-sigv4 — accessed 2026-12-11
+[^ed-29]: Neptune Analytics User Guide, Algorithms — https://docs.aws.amazon.com/neptune-analytics/latest/userguide/algorithms.html — accessed 2026-12-11
+[^ed-30]: Neptune Analytics User Guide, Vector index — https://docs.aws.amazon.com/neptune-analytics/latest/userguide/vector-index.html — accessed 2026-12-11
+[^ed-31]: Amazon Neptune User Guide, Neptune ML — https://docs.aws.amazon.com/neptune/latest/userguide/machine-learning.html — accessed 2026-12-11
+[^ed-32]: Amazon Neptune User Guide, Gremlin standards compliance (differences) — https://docs.aws.amazon.com/neptune/latest/userguide/access-graph-gremlin-differences.html — accessed 2026-12-11
+[^ed-33]: Amazon Neptune User Guide, Using the Bolt protocol to make openCypher queries — https://docs.aws.amazon.com/neptune/latest/userguide/access-graph-opencypher-bolt.html — accessed 2026-12-11
+[^ed-34]: Neptune Analytics User Guide, Query APIs — https://docs.aws.amazon.com/neptune-analytics/latest/userguide/query-APIs.html — accessed 2026-12-11
+[^ed-35]: Neptune Analytics User Guide, ExecuteQuery — https://docs.aws.amazon.com/neptune-analytics/latest/userguide/query-APIs-execute-query.html — accessed 2026-12-11
+[^ed-36]: Amazon Neptune User Guide, Encrypting connections (TLS/SSL) — https://docs.aws.amazon.com/neptune/latest/userguide/security-ssl.html — accessed 2026-12-11
+[^ed-37]: Azure Cosmos DB for Apache Gremlin, Gremlin compatibility/support — https://learn.microsoft.com/en-us/azure/cosmos-db/gremlin/support — accessed 2026-12-11
+[^ed-38]: Azure Cosmos DB for Apache Gremlin, Overview (banners) — https://learn.microsoft.com/en-us/azure/cosmos-db/gremlin/overview — accessed 2026-12-11
+[^ed-39]: apache/tinkerpop tag 3.4.13 (commit dated 2022-01-10) — https://github.com/apache/tinkerpop/tree/3.4.13 — accessed 2026-12-11
+[^ed-40]: supplyon/gremcos (archived) — https://github.com/supplyon/gremcos — accessed 2026-12-11
+[^ed-41]: Azure Cosmos DB for Apache Gremlin, Bulk executor (.NET/Java) — https://learn.microsoft.com/en-us/azure/cosmos-db/gremlin/bulk-executor-dotnet — accessed 2026-12-11
+[^ed-42]: Azure-Samples/azure-cosmos-graph-bulk-executor (archived) — https://github.com/Azure-Samples/azure-cosmos-graph-bulk-executor — accessed 2026-12-11
+[^ed-43]: Azure/azure-cosmosdb-spark (archived; 2.4 connector deprecated) — https://github.com/Azure/azure-cosmosdb-spark — accessed 2026-12-11
+[^ed-44]: Azure Cosmos DB for Apache Gremlin, FAQ — https://learn.microsoft.com/en-us/azure/cosmos-db/gremlin/faq — accessed 2026-12-11
+[^ed-45]: Microsoft Fabric, Graph overview — https://learn.microsoft.com/en-us/fabric/graph/overview — accessed 2026-12-11
+[^ed-46]: Azure Cosmos DB for Apache Gremlin, Quickstart .NET — https://learn.microsoft.com/en-us/azure/cosmos-db/gremlin/quickstart-dotnet — accessed 2026-12-11
+[^ed-47]: Azure Cosmos DB for Apache Gremlin, Quickstart Gremlin console — https://learn.microsoft.com/en-us/azure/cosmos-db/gremlin/quickstart-console — accessed 2026-12-11
+[^ed-48]: Azure Cosmos DB, Self-serve minimum TLS version enforcement — https://learn.microsoft.com/en-us/azure/cosmos-db/self-serve-minimum-tls-enforcement — accessed 2026-12-11
+
 
 ---
 
@@ -1580,10 +2548,10 @@ Each profile follows the same structure. Statements about edition gating are tak
   - An AWS Marketplace listing prices Enterprise per storage node and per query node per month [43].
 - **Ecosystem.**
   - Spark and Flink connectors, Exchange (Spark-based import, including from Kafka), Studio.
-  - NebulaGraph Algorithm (Spark GraphX) [45].
+  - NebulaGraph Algorithm (Spark GraphX) [45]; its last release was v3.2.0 (2024-02-20, last commit 2024-08-19), and Exchange's last release was v3.8.0 (2024-04-26) [^eb-17][^eb-18].
   - MCP server and GraphRAG offerings [26].
 - **Managed.** NebulaGraph Cloud runs the 5.2 engine, with AWS documented [44]. Azure: an Azure Marketplace listing for Nebula Graph Cloud exists [^vg5-38]; GCP: no listing found.
-- **Risk.** The open-source line has had no release since 3.8.0 (source archive dated May 2024) [25], while features ship in the closed 5.x line. A self-hosted open-source deployment would be on a stagnant codebase.
+- **Risk.** The open-source line has had no release since 3.8.0 (source archive dated May 2024) [25], while features ship in the closed 5.x line. A self-hosted open-source deployment would be on a stagnant codebase. The ecosystem confirms this: NebulaGraph Algorithm last released in February 2024 and Exchange in April 2024, the 3.x (Thrift) drivers last shipped in October 2024, and the actively released 5.x drivers use gRPC for Enterprise 5.x [^eb-17][^eb-18][^eb-9][^eb-10][^eb-11].
 - **ehgraph vs NebulaGraph.** NebulaGraph is a proven distributed design for very large graphs. ehgraph offers none of its scale-out. Both are Apache 2.0 in their open forms. ehgraph's Cypher subset is closer to openCypher than OSS nGQL in some areas (e.g. Bolt support), but narrower overall [212].
 
 **Measured results (NebulaGraph OSS 3.8.0, single pod; Section 3).**
@@ -1697,7 +2665,7 @@ Each profile follows the same structure. Statements about edition gating are tak
 
 - **Data model & query languages.** Property graph with an openCypher dialect.
   - Documented differences from Neo4j include built-in BFS/DFS/weighted shortest path in place of `shortestPath`, and some unsupported functions [71].
-  - MAGE is an algorithm library of query modules (C/C++/Python) [72].
+  - MAGE is an algorithm library of query modules (C/C++/Python) [72]. The separate `memgraph/mage` repository is archived; from 3.8.0 MAGE is developed inside `memgraph/memgraph` [^ea-39][^ea-40].
 - **Architecture.** In-memory C++ engine with three storage modes [73]:
   - `IN_MEMORY_TRANSACTIONAL` (default): ACID, write-ahead log and snapshots.
   - `IN_MEMORY_ANALYTICAL`: no WAL and no replication.
@@ -1758,11 +2726,11 @@ Each profile follows the same structure. Statements about edition gating are tak
 - **Data model & query languages.**
   - Property graph represented as sparse adjacency matrices (GraphBLAS) [90].
   - openCypher with documented limitations, e.g. LIMIT does not bound eager writes [91].
-  - Runs as a module of Valkey or Redis 8+, accessed over RESP or Bolt [104].
+  - Runs as a module of Valkey or Redis 8+, accessed over RESP. Bolt support was removed in v4.20.0 and `BOLT_PORT` is unused in 6.x; the docs still describe experimental Bolt [104][^ea-83][^ea-84][^ea-85].
   - Range, full-text and vector indexes.
 - **Architecture.**
   - A single process; each graph is one Redis key [93].
-  - The v6 line replaces the 4.22 C engine. Don't mix 4.x and 6.x nodes in one replication group [89][92].
+  - The v6 line is a new engine written in Rust; it replaces the C engine of the 4.x releases. The 4.x C line is still released in parallel (4.24.0 on 2026-12-10); this evaluation measured 4.22.6 [^ea-58][^ea-61]. Don't mix 4.x and 6.x nodes in one replication group [89][92].
 - **Scaling.**
   - A single graph **cannot be sharded**. A Redis cluster distributes *different* graphs across shards [93].
   - One large graph is limited to vertical scaling. Many-tenant workloads (many small graphs) scale out well.
@@ -1882,7 +2850,7 @@ Each profile follows the same structure. Statements about edition gating are tak
   - TLS through Gremlin Server [147].
   - Encryption at rest is delegated to the backend. Audit: JanusGraph has no audit log of its own. Its Gremlin Server offers `enableAuditLog` (authenticated users and evaluated requests) [^vg6-15].
 - **Operations.**
-  - Official Docker image.
+  - Official Docker image, now built from `janusgraph-dist/docker` in the main repository (the separate `janusgraph-docker` repository is archived) [^eb-54].
   - No official Helm chart or operator; a community Bitnami chart exists.
   - Metrics go to JMX, Graphite, CSV and similar, with **no native Prometheus** [148].
   - Operating JanusGraph means operating at least two distributed systems: the storage backend and the index backend.
@@ -1891,7 +2859,7 @@ Each profile follows the same structure. Statements about edition gating are tak
   - No enterprise edition. Commercial support comes from third parties only.
 - **Ecosystem.**
   - SparkGraphComputer for OLAP on Cassandra or HBase data [150].
-  - TinkerPop drivers for Java, Python and .NET.
+  - TinkerPop drivers (GLVs) for Java, Python, .NET, Go and JavaScript [^eb-52], plus the JanusGraph-specific `janusgraph-python` and `janusgraph-dotnet` clients [^eb-53].
   - No vector search.
 - **Managed.** None first-party. It can be self-run on managed backends such as Bigtable [151].
 - **ehgraph vs JanusGraph.** JanusGraph scales storage almost without limit, but with eventual-consistency trade-offs and heavy operational complexity. ehgraph gives serializable, fsync-acknowledged writes on one node [211][213], with a far simpler operational footprint, but at bounded scale.
@@ -1920,7 +2888,7 @@ Each profile follows the same structure. Statements about edition gating are tak
 - **Data model & query languages.** Multi-model [154][155]:
   - **Models:** graph, document, key/value, time-series, vector and geospatial.
   - **Query languages:** SQL, Cypher, Gremlin, GraphQL, the MongoDB query language and Redis commands.
-  - **Protocols:** HTTP/JSON, gRPC, Bolt and the PostgreSQL wire protocol, plus an MCP server.
+  - **Protocols:** HTTP/JSON, gRPC, Bolt, the PostgreSQL wire protocol, the MongoDB wire protocol (27017) and Redis RESP (6379), plus an MCP server. All are server plugins [^ec-7].
   - The vendor claims a 97.8% openCypher TCK pass rate [156]. **Vendor-published.**
 - **Architecture.** Runs embedded in a JVM or as a server. HA is built on Apache Ratis (Raft); the older custom replication protocol has been removed [157].
 - **Scaling.**
@@ -1940,6 +2908,7 @@ Each profile follows the same structure. Statements about edition gating are tak
   - Users and groups per database, with create/read/update/delete permissions per type, plus security, schema and settings administration rights [161].
   - TLS for clients and between nodes [158].
   - Encryption at rest and audit logging: neither is documented (the settings reference has neither) [^vg6-27]. The GitHub issue requesting full encryption at rest was closed as not planned in Jan 2026 [^vg6-33].
+  - Advisories: 65 GitHub security advisories were published April–December 2026 (7 critical, including unauthenticated Redis and MongoDB wire access). 26.12.1 states 188 security issues fixed, with all versions up to 26.11.1 affected, so only ≥ 26.12.1 is acceptable [^ec-4][^ec-5].
 - **Operations.**
   - Official Helm chart; it deploys a StatefulSet that forms a Raft cluster when `replicaCount` is greater than 1 [162].
   - Prometheus endpoint and OpenTelemetry [163].
@@ -1967,7 +2936,7 @@ Each profile follows the same structure. Statements about edition gating are tak
 - **Footprint.**
   - The lowest RSS after load: 135 MiB at M on both hosts. Disk was 78.3 MiB (amd64).
   - The cgroup memory peak during load reached 6,300 MiB on amd64, so size the container for the load peak, not the steady state.
-- **Timeouts** were enforced by the client. The server setting (`command.timeout`, default 0 = no timeout) exists [^vg6-27]. It was applied, but this run did not check that it was enforced. ArcadeDB has no built-in PageRank.
+- **Timeouts** were enforced by the client. The server setting (`command.timeout`, default 0 = no timeout) exists [^vg6-27]. It was applied, but this run did not check that it was enforced. PageRank is available as `CALL algo.pagerank` but was not benchmarked [^ec-8][^ec-16].
 - **ehgraph versus ArcadeDB (measured):**
   - ehgraph had lower point and 1-hop medians on both hosts (amd64 M: 0.23 against 0.32 ms and 0.26 against 0.42 ms).
   - ehgraph had slightly higher 32-client throughput (37,299 against 34,334 ops/s amd64; 33,165 against 29,493 arm64).
@@ -2171,7 +3140,7 @@ Each profile follows the same structure. Statements about edition gating are tak
   - The wiki publishes the project's own in-process microbenchmarks: one laptop, synthetic 100k–300k element graphs, with extrapolated 10^6 targets [215].
   - They bypass the network and are explicitly not yet SLOs, so they are **not comparable** with client-server results and are not quoted here.
 - **Findings from our measured runs (qualitative).**
-  - **Bolt latency.** The Bolt listener currently adds about 40 ms to every request, because it does not set TCP_NODELAY and sends replies in several writes. The project tracks this as noetl/ehgraph#33 [235]. Until it is fixed, ehgraph's Bolt results reflect this defect rather than the engine, so we report them separately from the HTTP tools/Cypher endpoint.
+  - **Bolt latency.** In the measured build, the Bolt listener added about 40 ms to every request, because it did not set TCP_NODELAY and sent replies in several writes (noetl/ehgraph#33 [235]). Our Bolt results reflect this defect rather than the engine, so we report them separately from the HTTP tools/Cypher endpoint. PR #35 fixed it on `main` on 2026-12-10, after our runs; the project reports a Bolt point-read p50 of 0.10 ms after the fix (down from about 41 ms). That figure is project-published and was not re-measured in this evaluation, and no release contains the fix yet [^ed-16][^ed-17][^ed-8].
   - **Cypher writes.** Single Cypher writes are currently much slower than the same writes through the `graph.upsert` tool endpoint. Bulk or CDC-style ingestion should use the tool endpoint for now.
   - **Durability.** ehgraph acknowledges a write only after fsync [211]; Neo4j also makes every commit durable by default (Section 3.3). Engines that do not sync every write by default (Memgraph, FalkorDB, NebulaGraph, ArcadeDB) are therefore not like-for-like on write latency.
 - **Licensing.** Apache 2.0 (`LICENSE`; `license = "Apache-2.0"` in the workspace `Cargo.toml`) [209]. Not published to crates.io.
@@ -2194,7 +3163,7 @@ It is **not** ready to be the organisation's primary graph platform. It lacks:
 - secondary property indexes, which are planned [216];
 - a production track record.
 
-Two of its current performance defects need fixing before any Bolt-based or Cypher-write-heavy use: the Bolt latency issue [235] and slow single Cypher writes.
+Two performance defects affect Bolt-based or Cypher-write-heavy use. The Bolt latency issue [235] is fixed on `main` by PR #35 but not yet released or re-measured by us [^ed-16][^ed-8]. Slow single Cypher writes are not addressed by PR #35 and still need fixing [^ed-16].
 
 **Measured results (ehgraph 0.1.0, image `ghcr.io/noetl/ehgraph:e709836`, HTTP tools / Cypher endpoint; Section 3).**
 
@@ -2208,7 +3177,7 @@ Two of its current performance defects need fixing before any Bolt-based or Cyph
   - **Shortest path.** The median rose from 1.42 ms at S to 21.2 ms at M on amd64 (p99 171 ms). That is well behind ArcadeDB (0.53 ms), Neo4j (0.54 ms) and NebulaGraph (2.59 ms), though ahead of FalkorDB (28.2 ms), Memgraph (96.2 ms) and JanusGraph (3,987 ms).
   - **Single writes.** The slowest of the seven at M: 1.47 ms p50 on amd64 and 14.5 ms on arm64, through `graph.upsert` with an fsync per write. Neo4j, the other engine that makes every commit durable, took 0.80 ms and 3.62 ms. Single Cypher writes over Bolt took 250 ms p50 at S on amd64 (Section 3.9).
   - **Memory.** RSS after load grew from 414 MiB at S to 4,080 MiB at M, and reached 7,132 MiB after the M benchmark on amd64, close to the 8 GiB limit. This is the highest data-driven memory use in the test: Memgraph held 811 MiB and FalkorDB 164 MiB for the same graph. Disk at M was 297 MiB.
-- **Bolt.** Measured separately and impaired by noetl/ehgraph#33 [235]. Read medians were 41–60 ms at S, and the shortest-path workload was incomplete (Section 3.9).
+- **Bolt.** Measured separately on the pre-fix build and impaired by noetl/ehgraph#33 [235], since fixed by PR #35 (not re-measured) [^ed-16]. Read medians were 41–60 ms at S, and the shortest-path workload was incomplete (Section 3.9).
 - **Timeouts.** ehgraph has no server-side per-query timeout; the client enforced it.
 
 **ehgraph's measured position against each engine (size M; details in each profile):**
@@ -2728,7 +3697,6 @@ Two lessons for capacity planning:
 [^vg6-13]: Neo4j AuraDB product page — https://neo4j.com/product/auradb/ — accessed 2026-12-11
 [^vg6-14]: JanusGraph docs, Failure & Recovery — https://docs.janusgraph.org/operations/recovery/ — accessed 2026-12-11
 [^vg6-15]: Apache TinkerPop Gremlin Server Settings javadoc 3.8.2 — https://tinkerpop.apache.org/javadocs/3.8.2/full/org/apache/tinkerpop/gremlin/server/Settings.html — accessed 2026-12-11
-[^vg6-16]: JanusGraph configuration reference — https://docs.janusgraph.org/configs/configuration-reference/ — accessed 2026-12-11
 [^vg6-17]: Graphwise Trust Center — https://trust.graphwise.ai/ — accessed 2026-12-11
 [^vg6-18]: Amazon Neptune Service Level Agreement — https://aws.amazon.com/neptune/sla/ — accessed 2026-12-11
 [^vg6-19]: Azure Cosmos DB, Distribute data globally — https://learn.microsoft.com/en-us/azure/cosmos-db/distribute-data-globally — accessed 2026-12-11
@@ -3032,7 +4000,7 @@ All URLs were accessed in December 2026. ehgraph references point to the public 
 
 **ehgraph issue tracker**
 
-235. ehgraph issue #33, "Bolt: ~40 ms per request (no TCP_NODELAY, multi-write replies)" — https://github.com/noetl/ehgraph/issues/33
+235. ehgraph issue #33, "Bolt: ~40 ms per request (no TCP_NODELAY, multi-write replies)" (closed 2026-12-10 by PR #35, https://github.com/noetl/ehgraph/pull/35) — https://github.com/noetl/ehgraph/issues/33
 
 **Measurement harness and durability defaults**
 

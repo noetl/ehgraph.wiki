@@ -59,6 +59,10 @@ Checked every candidate's license for benchmark / "DeWitt" clauses before runnin
 
 ## Results so far
 
+### Revision 4 (2026-12-11 09:20 PT): published
+
+Owner: add implementation languages, feature development and library health (incl. security), algorithms in use and planned, pluggable architecture, and client protocols (security and performance) for every candidate. Added **§1.8 Engineering, extensibility and protocol comparison** (key findings plus two summary tables; previous overall findings moved to §1.9) and **§4.2 Engineering, extensibility and client protocols (per product)** for all 12 products (existing matrix is now §4.1). About 260 new citations, all accessed 2026-12-11 (GitHub repos and release data, official docs, driver repos, security advisories). Corrections from that research applied across the report: FalkorDB removed Bolt in 4.20.0 and 6.x is a Rust engine (4.x C line continues); Memgraph `mage` repository archived and merged into `memgraph/memgraph` from 3.8.0; ArcadeDB has PageRank (`algo.pagerank`, not benchmarked); ehgraph Bolt latency (#33) fixed by PR #35 after our runs (our measured Bolt numbers kept and marked as pre-fix; the post-fix figure is project-published, not re-measured). Claude strict review: 0 P1, 7 P2 (all fixed); confirmation review: 0 P1, 3 P2 (two missing citations, one unused footnote), all fixed. PDF 189 pages. Revision 3 kept in `v3-2026-12-11/`.
+
 ### Revision 3 (2026-12-11 08:00 PT): published
 
 Owner: "check all unverified points". All 208 "not verified" occurrences (112 lines) in revision 2 were re-checked against live primary sources (vendor docs, licence files, pricing, marketplace and SLA pages, accessed 2026-12-11) in six parallel batches; 163 patches applied with 180 dated citations. Each is now a cited fact or an explicit "not publicly disclosed" / "not documented" statement; points that depend on our own runs say "not tested / not measured". "not verified" now appears only in the legend and method statement. Notable corrections: Memgraph BSL change date (2030-09-12 on master; v3.9.0 tag malformed), Memgraph Enterprise supports Kerberos, Neptune SLA 99.99% Multi-AZ / 99.5% single-AZ, Cosmos DB data-plane RBAC not supported for Gremlin, NebulaGraph Cloud listed on Azure Marketplace, JanusGraph (BerkeleyDB JE) syncs on commit and ArcadeDB does not by default (durability notes updated). References to the commissioning party replaced with neutral wording in the report, this tracker, Home and issue #32. Claude review of the revision: 0 P1, 7 P2, all fixed. Revision 2 kept in `v2-2026-12-10/`.
@@ -112,4 +116,4 @@ Durability defaults differ: ehgraph and Neo4j sync each commit; Memgraph, Falkor
 - 2026-12-09: Managed services (Cosmos DB, Neptune) are desk research only; no cloud deploys.
 - 2026-12-09: Benchmarks run on MS-A2 (amd64) and the DGX Spark (arm64); the Mac Studio is not used for runs (disk nearly full).
 
-Last updated 2026-12-11 08:00 PT.
+Last updated 2026-12-11 09:20 PT.
