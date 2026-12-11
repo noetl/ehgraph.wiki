@@ -59,9 +59,16 @@ Checked every candidate's license for benchmark / "DeWitt" clauses before runnin
 
 ## Results so far
 
-### Revision 2 (started 2026-12-10 22:05 PT)
+### Revision 2 (2026-12-10 22:30 PT): published
 
-Owner review asked for new Executive Summary parts: baseline requirements + weighted scoring (proposed, customer to confirm), license profiles (permissive / commercial / copyleft-source-available) incl. Enterprise benchmark clauses and driver licenses, security comparison (authn, M2M, RBAC, encryption, audit, PQC), scaling, runtime environments, operations/PaaS/marketplaces, illustrative 3-year TCO; plus fixes (reference numbering, dates, independence disclosure, limitations/next steps, not-covered candidates). No benchmark reruns. Status: research sections in progress (Claude Code), then integration, review, PDF/DOCX.
+Owner review asked for new Executive Summary parts; no benchmark reruns. Report wiki commit `27203e6`; PDF 117 pages + DOCX on the owner's box (v1 kept alongside).
+
+- 1.1 License comparison first (legally binding): profiles P1 permissive (ehgraph, NebulaGraph OSS, ArcadeDB, JanusGraph: Apache-2.0), P2 commercial/proprietary (Neo4j EE/AuraDB, Memgraph EE, NebulaGraph EE/Cloud, FalkorDB Cloud, TigerGraph all editions incl. $0 Community, Stardog, GraphDB, Neptune, Cosmos DB), P3 copyleft/source-available (Neo4j Community GPL-3.0, FalkorDB SSPL/AGPL, Memgraph Community BSL 1.1). Benchmark/publishing clauses incl. TigerGraph EE (may run, may not publish) and Cloud, Memgraph EE §3.2(v), Neo4j online trial and Aura AUP, GraphDB Free, AWS Service Terms 1.8 (conditional), Microsoft reciprocal clause; NebulaGraph EE terms not public. Driver licenses. Why copyleft is a corporate concern.
+- 1.2 Purpose/workload baseline, requirements, weighted scoring (PROPOSED BASELINE, customer to confirm), scores with low-confidence marks and sensitivity.
+- 1.3 Security (authn, M2M, RBAC, encryption, audit, PQC, compliance); states our benchmarks ran without TLS and mostly without auth.
+- 1.4 Scaling (NebulaGraph BALANCE DATA Enterprise-only; experimental in 3.8 OSS), 1.5 Runtime, 1.6 Operations/PaaS/marketplaces (listings not verified), 1.7 Illustrative 3-year TCO from public list prices (us-east-1 / East US, 2026-12-10) with stated assumptions; enterprise licenses "by quote".
+- Fixes: reference numbering, consistent dates, independence disclosure (2.0), not-covered candidates (2.6), limitations and next steps (3.11).
+- Review: Claude Code accuracy reviews of 1.1-1.7, 2.0, 2.6, 3.11 and references; all P1/P2 found were fixed; final verdict no P1/P2 remaining. Many items remain explicitly "not verified" (see report).
 
 ### Status (2026-12-09 23:50 PT): report ready for owner review
 
@@ -101,4 +108,4 @@ Durability defaults differ: ehgraph and Neo4j sync each commit; Memgraph, Falkor
 - 2026-12-09: Managed services (Cosmos DB, Neptune) are desk research only; no cloud deploys.
 - 2026-12-09: Benchmarks run on MS-A2 (amd64) and the DGX Spark (arm64); the Mac Studio is not used for runs (disk nearly full).
 
-Last updated 2026-12-10 22:05 PT.
+Last updated 2026-12-10 22:30 PT.
