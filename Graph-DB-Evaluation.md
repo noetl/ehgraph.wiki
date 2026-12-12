@@ -59,6 +59,10 @@ Checked every candidate's license for benchmark / "DeWitt" clauses before runnin
 
 ## Results so far
 
+### Revision 5 (2026-12-11 16:45 PT): published
+
+Owner: add Google Cloud Spanner Graph, including its option to run outside Google Cloud, and a final explanation. Spanner Graph is now the 13th product (desk research only), covered in every section: licence (§1.1), weighted score (§1.2), security incl. PQC (§1.3), scaling (§1.4), runtime (§1.5), operations (§1.6), illustrative TCO (§1.7), engineering/protocols (§1.8, §4.2), matrix (§4.1), profile with "ehgraph vs Spanner Graph" (§5.13), §2 tables, §6 note and §8 risk; removed from §2.6 "Not covered". Outside-GCP option verified: **Spanner Omni** (self-managed, deploy anywhere: on-prem RHEL 9/Ubuntu 22 x86-64, AWS EKS/EC2, Azure AKS/VMs since 2026-12-02, Google Cloud; Preview 2026-04-22, GA 2026-09-30 with LTS `2026.r4-lts`; Spanner Graph supported, but scale-up graph algorithms excluded; no SLA; Commercial edition by quote). Score: managed Spanner Graph 78 (first; Neptune 72, Neo4j 71; top three are one tier as performance is capped desk-only), Omni 55 indicative. New **§1.10 Final conclusion and architecture recommendation** for an operational topology/device/event/dependency/issue graph with PQC requirements: shortlist comparison, decision table by hosting/PQC constraint, ehgraph positioning, principles (system of record separated via CDC, PQC at the transport boundary), what to avoid, PoC plan. Claude strict review: 0 P1, 4 P2 (3 in report, 1 in a working file), all fixed. PDF 225 pages. Revision 4 kept in `v4-2026-12-11/`.
+
 ### Revision 4 (2026-12-11 09:20 PT): published
 
 Owner: add implementation languages, feature development and library health (incl. security), algorithms in use and planned, pluggable architecture, and client protocols (security and performance) for every candidate. Added **§1.8 Engineering, extensibility and protocol comparison** (key findings plus two summary tables; previous overall findings moved to §1.9) and **§4.2 Engineering, extensibility and client protocols (per product)** for all 12 products (existing matrix is now §4.1). About 260 new citations, all accessed 2026-12-11 (GitHub repos and release data, official docs, driver repos, security advisories). Corrections from that research applied across the report: FalkorDB removed Bolt in 4.20.0 and 6.x is a Rust engine (4.x C line continues); Memgraph `mage` repository archived and merged into `memgraph/memgraph` from 3.8.0; ArcadeDB has PageRank (`algo.pagerank`, not benchmarked); ehgraph Bolt latency (#33) fixed by PR #35 after our runs (our measured Bolt numbers kept and marked as pre-fix; the post-fix figure is project-published, not re-measured). Claude strict review: 0 P1, 7 P2 (all fixed); confirmation review: 0 P1, 3 P2 (two missing citations, one unused footnote), all fixed. PDF 189 pages. Revision 3 kept in `v3-2026-12-11/`.
@@ -116,4 +120,4 @@ Durability defaults differ: ehgraph and Neo4j sync each commit; Memgraph, Falkor
 - 2026-12-09: Managed services (Cosmos DB, Neptune) are desk research only; no cloud deploys.
 - 2026-12-09: Benchmarks run on MS-A2 (amd64) and the DGX Spark (arm64); the Mac Studio is not used for runs (disk nearly full).
 
-Last updated 2026-12-11 09:20 PT.
+Last updated 2026-12-11 16:45 PT.

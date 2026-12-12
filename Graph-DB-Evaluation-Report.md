@@ -4,7 +4,7 @@
 |---|---|
 | **Date** | 2026-12-14 |
 | **Prepared** | 2026-12-10 |
-| **Revised** | 2026-12-11 (revision 4: added Sections 1.8 and 4.2 on implementation languages, library health, algorithms, extensibility and client protocols, plus corrections from that research (FalkorDB Bolt removal and Rust 6.x engine, Memgraph MAGE repository archived, ehgraph Bolt fix after our runs). Revision 3: every point previously marked "not verified" re-checked against live primary sources and replaced with a cited fact or an explicit "not publicly disclosed"; neutral wording throughout. Revision 2 added the executive-summary requirements, licensing, security, scaling, runtime, operations and TCO sections) |
+| **Revised** | 2026-12-11 (revision 5: added Google Cloud Spanner Graph, managed and self-managed as Spanner Omni, as the 13th product across all sections (desk research only), and a new Section 1.10 final conclusion and architecture recommendation. Revision 4: added Sections 1.8 and 4.2 on implementation languages, library health, algorithms, extensibility and client protocols, plus corrections from that research (FalkorDB Bolt removal and Rust 6.x engine, Memgraph MAGE repository archived, ehgraph Bolt fix after our runs). Revision 3: every point previously marked "not verified" re-checked against live primary sources and replaced with a cited fact or an explicit "not publicly disclosed"; neutral wording throughout. Revision 2 added the executive-summary requirements, licensing, security, scaling, runtime, operations and TCO sections) |
 | **Desk research** | Verified against vendor documentation and official sources as of 9–11 December 2026 |
 | **Measurements** | Single-node container benchmark on one amd64 and one arm64 host, run 2026-12-09 22:13–23:03 PST (2026-12-10 06:13–07:03 UTC) (Section 3) |
 
@@ -12,7 +12,7 @@
 
 ## 1. Executive summary
 
-This summary starts with the legally binding licensing picture, then the proposed baseline requirements and weighted scoring, followed by security, scaling, runtime, operations and an illustrative TCO. Section 1.8 compares implementation languages, library health, algorithms, extensibility and client protocols (detail in Section 4.2). Section 1.9 gives the overall findings, recommendations and headline measured results. New facts in Sections 1.1–1.8 are cited as footnotes; "not verified" marks claims we could not confirm from a current primary source, and "by quote" marks prices that are not public.
+This summary covers 13 products. Revision 5 adds Google Cloud Spanner Graph as the 13th, desk-researched only and not benchmarked. It is assessed in two forms throughout: **managed Spanner** on Google Cloud, and **Spanner Omni**, the self-managed version that runs on-premises, on AWS, on Azure or on Google Cloud. The summary starts with the legally binding licensing picture, then the proposed baseline requirements and weighted scoring, followed by security, scaling, runtime, operations and an illustrative TCO. Section 1.8 compares implementation languages, library health, algorithms, extensibility and client protocols (detail in Section 4.2). Section 1.9 gives the overall findings, recommendations and headline measured results. Section 1.10 gives the final conclusion and an architecture recommendation for an operational network-topology graph with post-quantum (PQC) requirements. New facts in Sections 1.1–1.8 are cited as footnotes; "not verified" marks claims we could not confirm from a current primary source, and "by quote" marks prices that are not public.
 
 ### 1.1 License comparison
 
@@ -23,7 +23,7 @@ This summary starts with the legally binding licensing picture, then the propose
 | Profile | Products (edition) | Public pricing |
 |---|---|---|
 | **P1 permissive** | ehgraph (Apache-2.0) [^lic1]; NebulaGraph open source (Apache-2.0) [^lic19]; ArcadeDB (Apache-2.0, "No enterprise edition") [^lic38][^lic39]; JanusGraph (Apache-2.0 code, CC-BY-4.0 docs) [^lic40] | $0. ArcadeDB sells support subscriptions only [^lic39]. |
-| **P2 commercial / proprietary** | Neo4j Enterprise and AuraDB [^lic4]; Memgraph Enterprise [^lic10][^lic11]; NebulaGraph Enterprise and Cloud [^lic20]; FalkorDB Cloud [^lic35]; TigerGraph Enterprise, Savanna and Community ($0) [^lic14][^lic17]; Stardog Enterprise, Cloud and Free ($0, evaluation only) [^lic24][^lic25][^lic27]; GraphDB Enterprise and Free ($0) [^lic29][^lic30][^lic31]; Amazon Neptune (pay-as-you-go) [^lic43]; Azure Cosmos DB for Apache Gremlin (pay-as-you-go) [^lic46] | Published: AuraDB Professional $0.09/GB/hour and Business Critical $0.20/GB/hour [^lic4]. TigerGraph Savanna $45 per GB/month, Business Critical $126 per GB/month [^lic17]. FalkorDB Cloud Startup from $73/1 GB/month, Pro from $350/8 GB/month [^lic35]. Neptune db.r5.large on demand $0.348/hour, storage $0.10/GB-month, I/O $0.20 per million requests, US East (N. Virginia) (pricing-page example; no page date) [^lic43]. Cosmos DB provisioned throughput $0.008 per 100 RU/s per hour, storage $0.25/GB-month, East US (Azure Retail Prices API, effective from 2016-04-01) [^lic46]. **By quote:** Neo4j EE, Memgraph EE (priced by memory capacity), NebulaGraph EE, TigerGraph EE (annual licence priced by data capacity), Stardog, GraphDB, FalkorDB Enterprise [^lic4][^lic11][^lic16][^lic20][^lic27][^lic31][^lic35]. |
+| **P2 commercial / proprietary** | Neo4j Enterprise and AuraDB [^lic4]; Memgraph Enterprise [^lic10][^lic11]; NebulaGraph Enterprise and Cloud [^lic20]; FalkorDB Cloud [^lic35]; TigerGraph Enterprise, Savanna and Community ($0) [^lic14][^lic17]; Stardog Enterprise, Cloud and Free ($0, evaluation only) [^lic24][^lic25][^lic27]; GraphDB Enterprise and Free ($0) [^lic29][^lic30][^lic31]; Amazon Neptune (pay-as-you-go) [^lic43]; Azure Cosmos DB for Apache Gremlin (pay-as-you-go) [^lic46]; Google Cloud Spanner Graph, managed (pay-as-you-go; Enterprise or Enterprise Plus edition required for graph) [^sb-2][^sb-3]; Spanner Omni Developer ($0, non-production) and Commercial (annual per-vCPU subscription) [^sa-5] | Published: AuraDB Professional $0.09/GB/hour and Business Critical $0.20/GB/hour [^lic4]. TigerGraph Savanna $45 per GB/month, Business Critical $126 per GB/month [^lic17]. FalkorDB Cloud Startup from $73/1 GB/month, Pro from $350/8 GB/month [^lic35]. Neptune db.r5.large on demand $0.348/hour, storage $0.10/GB-month, I/O $0.20 per million requests, US East (N. Virginia) (pricing-page example; no page date) [^lic43]. Cosmos DB provisioned throughput $0.008 per 100 RU/s per hour, storage $0.25/GB-month, East US (Azure Retail Prices API, effective from 2016-04-01) [^lic46]. Managed Spanner, regional us-central1/us-east1, per node-hour including all 3 replicas: Enterprise $1.23, Enterprise Plus $1.71; SSD storage $0.30/GiB-month (pricing page as served 2026-12-11) [^sb-3]. **By quote:** Neo4j EE, Memgraph EE (priced by memory capacity), NebulaGraph EE, TigerGraph EE (annual licence priced by data capacity), Stardog, GraphDB, FalkorDB Enterprise, Spanner Omni Commercial ("contact Google") [^lic4][^lic11][^lic16][^lic20][^lic27][^lic31][^lic35][^sa-5]. |
 | **P3 copyleft / source-available** | Neo4j Community (GPL-3.0) [^lic2]; FalkorDB (SSPL-1.0 or AGPL-3.0, at the user's option) [^lic34]; Memgraph Community (BSL 1.1 with an Additional Use Grant; changes to Apache-2.0 on a change date in 2030 (2030-09-12 on the current master branch; the v3.9.0 tag carries a malformed date) [^vg1-1][^vg1-2][^vg1-3]) [^lic9] | $0 |
 
 #### Licence and benchmark-clause table
@@ -50,11 +50,13 @@ This summary starts with the legally binding licensing picture, then the propose
 | ArcadeDB | (single edition) | Apache-2.0 | P1 | "FREE for any usage … no strings attached" [^lic39] | None | Python bindings (arcadedb-python, arcadedb-drivers) Apache-2.0 [^vg1-12]; other languages use standard protocol drivers | [^lic38][^lic39] |
 | Amazon Neptune | Managed service | AWS Customer Agreement and Service Terms | P2 pay-as-you-go | AWS terms | **Permitted with conditions.** Service Terms §1.8 (updated 4 Dec 2026): you may run benchmarks, but a disclosure must include everything needed to replicate it, and AWS may benchmark your products in return [^lic42]. The Service Terms have no Neptune-specific section [^vg1-13]. | TinkerPop gremlin-driver Apache-2.0 [^lic41][^lic44]. Neptune's own gremlin-client Apache-2.0 [^vg1-14]. | [^lic42][^lic43] |
 | Azure Cosmos DB for Apache Gremlin | Managed service | Microsoft Product Terms (Online Services) | P2 pay-as-you-go | Microsoft terms | **Reciprocal.** "Competitive Benchmarking": a licensee that offers a competitive product "waives any restrictions on competitive use and benchmark testing" by using the service; otherwise it "is not allowed to use the Online Service" [^lic45]. Customer Agreement body not readable, so not checked. | Recommends TinkerPop 3.4.x drivers (Gremlin.NET, Java, Python, Node.js; Apache-2.0) [^lic47][^lic41] | [^lic45][^lic46] |
+| Google Cloud Spanner Graph | Managed Spanner (Google Cloud), Enterprise or Enterprise Plus edition (graph is not available in Standard) [^sb-2][^sb-1] | Google Cloud Terms of Service plus Service Specific Terms | P2 pay-as-you-go (published) | Google Cloud terms. The Service Specific Terms have no Spanner-specific section [^sa-10]. ToS §9 (Publicity) needs written consent for a press release or blog post about "Customer's use of the Services"; whether that covers independent benchmark write-ups is not addressed [^sa-9]. Lock-in: managed Spanner runs on Google Cloud only; Spanner Omni is the portability route (next row) | **Permitted with conditions.** SST §7 "Benchmarking" (all Google Cloud Services): the account holder "may itself (but may not permit a third party to)" run tests. Publication requires "all necessary information to replicate the Tests" and a reciprocal right for Google to benchmark the publisher's public products. Tests "on behalf of a hyperscale public cloud provider" need prior written consent [^sa-10]. The ToS itself has no benchmarking section [^sa-9] | Apache-2.0: java-spanner, python-spanner, nodejs-spanner, google-cloud-go, java-spanner-jdbc [^sa-11][^sa-12][^sa-13][^sa-14][^sa-15] (several of these repos are archived and have moved to monorepos [^sb-13]) | [^sa-9][^sa-10][^sb-3] |
+| Google Cloud Spanner Graph | Spanner Omni (self-managed; on-premises, AWS, Azure, Google Cloud) — Developer and Commercial editions | Downloadable "Software" under SST §3 General Software Terms (royalty-free unless otherwise stated, non-exclusive, non-transferable; usage report within 30 days of a request; delete all copies on termination) [^sa-9][^sa-10]. Commercial terms "align with your commercial contract" [^sa-5]. No dedicated Omni licence page found [^sa-5] | P2: Developer $0 (proprietary, non-production); Commercial by quote | **Developer:** "available at no charge for non-production environments"; community support only, no workers. A single server with ≤4 vCPUs does not expire; larger deployments expire after 90 days, after which writes are disabled. The free perpetual key is single-deployment and has no backup/restore [^sa-5]. **Commercial:** required for production; annual per-vCPU subscription (90-day quarterly PoC option); mandatory monthly usage report by the 5th [^sa-5][^sa-6] | **Not documented.** §7 is written for "Services", and the SST state that "Software does not constitute Services" [^sa-10]. Commercial terms follow the individual contract [^sa-5]. Confirm in writing before publishing Omni results | Omni client libraries: Java, Go, Python [^sa-7] (same Apache-2.0 libraries as above) | [^sa-5][^sa-6][^sa-10] |
 
 #### Notes
 
-- **Benchmark-clause outcome.** Free editions that forbid benchmarking or publication: TigerGraph Community (§3.8) and GraphDB Free (Art. 15.3). Stardog Free is evaluation-only. Commercial terms that forbid publication: TigerGraph EE (may run, may not publish), TigerGraph Cloud (no benchmarking), Memgraph EE (§3.2(v)) and Neo4j's online trial (§4(v)). The public Neo4j Software Agreement and Stardog Enterprise Agreement contain no such clause. AWS allows benchmarking with a duty to disclose how to replicate it; Microsoft's clause is reciprocal. None of the open-source licences (Apache-2.0, GPL, AGPL, SSPL, BSL) contains a benchmark clause.
-- **Client drivers** are permissive (Apache-2.0 or MIT) for every vendor checked, including the copyleft servers (Neo4j, FalkorDB, Memgraph). Linking an application to a driver therefore does not, on its own, bring the server's copyleft terms into the application [^lic7][^lic36][^lic13].
+- **Benchmark-clause outcome.** Free editions that forbid benchmarking or publication: TigerGraph Community (§3.8) and GraphDB Free (Art. 15.3). Stardog Free is evaluation-only. Commercial terms that forbid publication: TigerGraph EE (may run, may not publish), TigerGraph Cloud (no benchmarking), Memgraph EE (§3.2(v)) and Neo4j's online trial (§4(v)). The public Neo4j Software Agreement and Stardog Enterprise Agreement contain no such clause. AWS allows benchmarking with a duty to disclose how to replicate it; Microsoft's clause is reciprocal. Google's SST §7 combines both conditions (replication detail and a reciprocal right) and adds that the account holder may not let a third party run the tests, so a managed-Spanner benchmark has to be run by the account-holding organisation itself [^sa-10]. Whether §7 applies to Spanner Omni is not documented [^sa-10]. None of the open-source licences (Apache-2.0, GPL, AGPL, SSPL, BSL) contains a benchmark clause.
+- **Client drivers** are permissive (Apache-2.0 or MIT) for every vendor checked, including the copyleft servers (Neo4j, FalkorDB, Memgraph) and Google's Spanner client libraries [^sa-11][^sa-14]. Linking an application to a driver therefore does not, on its own, bring the server's copyleft terms into the application [^lic7][^lic36][^lic13].
 
 #### Why copyleft and source-available licences are a concern in corporate environments
 
@@ -127,6 +129,20 @@ The risk depends on what the organisation does with the software, not just on th
 [^lic54]: Business Source License 1.1 — https://mariadb.com/bsl11/ — accessed 2026-12-10
 [^lic55]: Apache-2.0 (OSI-approved) — https://opensource.org/license/apache-2-0 — accessed 2026-12-10
 [^lic56]: Memgraph client libraries — https://memgraph.com/docs/client-libraries — accessed 2026-12-10
+[^sa-5]: Spanner Omni editions overview — https://docs.cloud.google.com/spanner-omni/editions-overview — accessed 2026-12-11
+[^sa-6]: Spanner Omni: Install and manage license — https://docs.cloud.google.com/spanner-omni/install-manage-license — accessed 2026-12-11
+[^sa-7]: Spanner Omni: Differences from Spanner — https://docs.cloud.google.com/spanner-omni/differences — accessed 2026-12-11
+[^sa-9]: Google Cloud Terms of Service — https://cloud.google.com/terms — accessed 2026-12-11
+[^sa-10]: Google Cloud Service Specific Terms — https://cloud.google.com/terms/service-terms — accessed 2026-12-11
+[^sa-11]: googleapis/java-spanner LICENSE — https://github.com/googleapis/java-spanner/blob/main/LICENSE — accessed 2026-12-11
+[^sa-12]: googleapis/python-spanner LICENSE — https://github.com/googleapis/python-spanner/blob/main/LICENSE — accessed 2026-12-11
+[^sa-13]: googleapis/nodejs-spanner LICENSE — https://github.com/googleapis/nodejs-spanner/blob/main/LICENSE — accessed 2026-12-11
+[^sa-14]: googleapis/google-cloud-go LICENSE — https://github.com/googleapis/google-cloud-go/blob/main/LICENSE — accessed 2026-12-11
+[^sa-15]: googleapis/java-spanner-jdbc LICENSE — https://github.com/googleapis/java-spanner-jdbc/blob/main/LICENSE — accessed 2026-12-11
+[^sb-1]: Spanner editions overview — https://docs.cloud.google.com/spanner/docs/editions-overview — accessed 2026-12-11 (page last updated 2026-12-09)
+[^sb-2]: Set up and query Spanner Graph — https://docs.cloud.google.com/spanner/docs/graph/set-up — accessed 2026-12-11 (page last updated 2026-12-03)
+[^sb-3]: Spanner pricing — https://cloud.google.com/spanner/pricing — accessed 2026-12-11 (values from the page's embedded per-region tables)
+[^sb-13]: GitHub API latest releases: googleapis/google-cloud-python, google-cloud-go, google-cloud-dotnet, ruby-spanner, google-cloud-php-spanner, google-cloud-cpp, google-cloud-rust, google-cloud-java, java-spanner (archived), nodejs-spanner (archived), go-sql-spanner, langchain-google-spanner-python; GoogleCloudPlatform/pgadapter; cloudspannerecosystem/spanner-graph-notebook — https://api.github.com/repos/googleapis/ — accessed 2026-12-11
 
 
 ### 1.2 Baseline requirements and weighted scoring
@@ -203,6 +219,7 @@ Hosting cloud and query language are open. If they are fixed, they become gates 
 
 | Product (scored edition) | Lic 15 | Sec 15 | HA/DR 15 | Scale 15 | Perf 15 | Ops 10 | Eco 5 | TCO 10 | **Total** |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| Google Cloud Spanner Graph (managed, Enterprise / Enterprise Plus; desk only) | 3 | 4 | 5 | 5 | 2 (lc) | 5 | 3 | 4 (lc) | **78** |
 | Amazon Neptune (managed) | 3 | 4 | 5 | 3 | 2 (lc) | 5 | 3 | 4 | **72** |
 | Neo4j Enterprise / Aura | 3 | 4 | 4 | 3 | 4 | 4 | 5 | 2 | **71** |
 | NebulaGraph (Enterprise; OSS core) | 3 | 3 (lc) | 3 (lc) | 4 (lc) | 3 | 3 | 2 | 3 | **62** |
@@ -216,6 +233,18 @@ Hosting cloud and query language are open. If they are fixed, they become gates 
 
 **Rationale** (L = licence, S = security, H = HA/DR, Sc = scale, P = performance, O = operations, E = ecosystem, T = TCO):
 
+- **Spanner Graph (managed).** Scored on the managed Enterprise / Enterprise Plus edition, following the edition rule above; Spanner Omni is assessed separately below and not ranked.
+  - L3: pay-as-you-go with published prices; SST §7 allows benchmarking only by the account holder itself, with full replication detail and a reciprocal right for Google [^sa-10]; managed service is Google Cloud only, with Omni as the portability route [^sa-5]. Same score as Neptune.
+  - S4: IAM at project, instance and database level [^sa-16]; fine-grained access control (SQL roles, column-level privileges) [^sa-17][^sa-18]; encryption at rest by default, CMEK including Cloud EKM [^sa-19]; Admin Activity and Data Access audit logs [^sa-21]; Google states PQC (hybrid X25519MLKEM768) protects traffic into `*.googleapis.com` [^sa-26]. Not 5: how FGAC applies to property graphs is not documented [^sa-18], and Spanner-specific client mTLS, workload identity and FedRAMP were not verified.
+  - H5: regional configuration with 3 read-write replicas in 3 zones at 99.99%; Enterprise Plus dual-region (zero RPO) and multi-region at up to 99.999% [^sa-35][^sb-1]; external consistency via TrueTime [^sa-34]; backups retained up to 1 year and copyable across regions, PITR up to 7 days [^sa-39][^sa-40]. The SLA page itself could not be read; percentages come from the editions and instance-configuration docs.
+  - Sc5: automatic, load-based splitting gives write scale-out without user sharding [^sa-33]; 10 TiB per node, no single database maximum published [^sa-36]; managed autoscaler on Enterprise editions [^sa-38]. Graph query limits apply (100 joins per graph query, quantified-path depth 100) [^sa-37].
+  - P2 (lc): not measured; capped as for every unmeasured product.
+  - O5: fully managed ("deployment, patching, backups, and maintenance"), updates without downtime [^sb-7].
+  - E3: ISO GQL with SQL interoperability [^sb-8]; no openCypher or Gremlin (an openCypher mapping reference only) [^sb-8]; graph not available in the PostgreSQL dialect [^sb-2]; graph algorithms still Preview [^sb-4].
+  - T4 (lc): published list prices; illustrative R1 $161k and R2 $476k over 3 years on Enterprise regional (§1.7), but the node counts behind those figures are assumptions, not sourced sizing (A12).
+  - Arithmetic: (3×15 + 4×15 + 5×15 + 5×15 + 2×15 + 5×10 + 3×5 + 4×10) / 5 = (45 + 60 + 75 + 75 + 30 + 50 + 15 + 40) / 5 = 390 / 5 = **78**.
+  - **Desk-only lead.** The score rests on documentation, not measurement. With Sc4 instead of Sc5 it would be 75, still first. Hosting is a gate: managed Spanner requires Google Cloud.
+- **Spanner Omni (indicative, not ranked).** L2 (lc): Commercial terms are contract-only and benchmark terms undocumented [^sa-5][^sa-10]. S3: TLS 1.3 and server-to-server mTLS are mandatory, but there is no built-in encryption at rest, a separate role system without custom roles, and a default `admin`/`admin` user [^sa-7][^sa-29]. H3 (lc): "Spanner Omni doesn't have an SLA" [^sa-7]. Sc4 (lc): same engine [^sb-7], minus geo-partitioning, tiered storage and scale-up graph algorithms [^sa-7]. P2 (lc). O3: self-managed, Helm chart only [^sa-1]. E3. T2: by quote [^sa-5]. Indicative total (30 + 45 + 45 + 60 + 30 + 30 + 15 + 20) / 5 = **55**.
 - **Neptune.**
   - L3: pay-as-you-go; benchmarking allowed if disclosed; AWS-only lock-in [^req2].
   - S4: IAM/SigV4, TLS required, KMS; no property-level access control [^req3].
@@ -311,16 +340,19 @@ Hosting cloud and query language are open. If they are fixed, they become gates 
 
 **Sensitivity** (weights renormalised to 100):
 
-- **Licensing weight doubled.** Neptune 70.4, Neo4j 69.6, ArcadeDB 67.0, NebulaGraph and JanusGraph 61.7, Memgraph 55.7, TigerGraph and Cosmos DB 54.8, FalkorDB 49.6, ehgraph 48.7.
-  - Apache-2.0 products rise; ArcadeDB moves to third.
-  - TigerGraph falls from fifth to joint seventh.
-- **Performance weight doubled.** Neo4j 72.2, Neptune 67.8, ArcadeDB 64.3, NebulaGraph 61.7, Memgraph 60.9, TigerGraph 57.4, FalkorDB 54.8, JanusGraph 51.3, Cosmos DB 49.6, ehgraph 43.5.
-  - Neo4j takes first place.
-  - JanusGraph drops to eighth.
-- **Stable in both:** the top two (Neptune and Neo4j, within about 4 points of each other) and the bottom place (ehgraph). Gaps under about 5 points should be treated as ties.
-- **Gates come before scores.** If the target deployment is not on AWS, Neptune is out. If F1 is a Must, Cosmos DB Gremlin is out.
+- **Base order (11 scored products):** Spanner Graph 78, Neptune 72, Neo4j 71, NebulaGraph and ArcadeDB 62, TigerGraph 60, Memgraph 58, JanusGraph 56, Cosmos DB 54, FalkorDB 51, ehgraph 41. Stardog and GraphDB are profiled but not scored.
+- **Licensing weight doubled.** Spanner Graph 75.7, Neptune 70.4, Neo4j 69.6, ArcadeDB 67.0, NebulaGraph and JanusGraph 61.7, Memgraph 55.7, TigerGraph and Cosmos DB 54.8, FalkorDB 49.6, ehgraph 48.7.
+  - Apache-2.0 products rise; ArcadeDB moves from joint fourth to sole fourth, 2.6 points behind Neo4j.
+  - TigerGraph falls from sixth to joint eighth.
+  - Spanner: (390 + 3×15) / 5 × 100/115 = 87 × 0.8696 = 75.7.
+- **Performance weight doubled.** Spanner Graph 73.0, Neo4j 72.2, Neptune 67.8, ArcadeDB 64.3, NebulaGraph 61.7, Memgraph 60.9, TigerGraph 57.4, FalkorDB 54.8, JanusGraph 51.3, Cosmos DB 49.6, ehgraph 43.5.
+  - Neo4j moves to second, 0.8 points behind Spanner Graph: a tie.
+  - JanusGraph drops from eighth to ninth.
+  - Spanner: (390 + 2×15) / 5 × 100/115 = 84 × 0.8696 = 73.0.
+- **Stable in all three:** the top three (Spanner Graph, Neptune, Neo4j) and the bottom place (ehgraph). Spanner Graph leads each time, but its margin is 6 points in the base case and under 1 point when performance is doubled, and its performance score is a desk-only cap. Gaps under about 5 points should be treated as ties.
+- **Gates come before scores.** If the target deployment is not on AWS, Neptune is out. If it is not on Google Cloud, managed Spanner is out and only Spanner Omni (indicative 55, no SLA [^sa-7]) remains from that family. If F1 is a Must, Cosmos DB Gremlin is out.
 
-**Relation to the initial shortlist ranking ("v2"/"now").** The initial shortlist ranking puts TigerGraph (78) and NebulaGraph (75) first and Neptune tenth (47) [^req1] (§2.1). Its method was not shared, and we do not infer one.
+**Relation to the initial shortlist ranking ("v2"/"now").** The initial shortlist ranking puts TigerGraph (78) and NebulaGraph (75) first and Neptune tenth (47) [^req1] (§2.1). It did not include Spanner Graph. Its method was not shared, and we do not infer one.
 
 Our baseline differs from it because of three things:
 
@@ -337,6 +369,25 @@ This lowers TigerGraph and raises Neptune and ArcadeDB, consistent with the comm
 [^req3]: sec-security.md (this directory), main table, Community/free gaps, benchmark auth/TLS state — accessed 2026-12-10
 [^req4]: sec-scale-runtime-ops.md (this directory), §1 Scaling, §2 Runtime, §3 Operations — accessed 2026-12-10
 [^req5]: sec-tco.md (this directory), R1/R2 reference deployments and 3-year TCO tables — accessed 2026-12-10
+[^sa-1]: Spanner Omni overview — https://docs.cloud.google.com/spanner-omni/overview — accessed 2026-12-11
+[^sa-16]: Spanner IAM roles and permissions — https://docs.cloud.google.com/spanner/docs/iam — accessed 2026-12-11
+[^sa-17]: About fine-grained access control (Spanner) — https://docs.cloud.google.com/spanner/docs/fgac-about — accessed 2026-12-11
+[^sa-18]: Fine-grained access control privileges (Spanner) — https://docs.cloud.google.com/spanner/docs/fgac-privileges — accessed 2026-12-11
+[^sa-19]: Customer-managed encryption keys (CMEK) for Spanner — https://docs.cloud.google.com/spanner/docs/cmek — accessed 2026-12-11
+[^sa-21]: Spanner audit logging — https://docs.cloud.google.com/spanner/docs/audit-logging — accessed 2026-12-11
+[^sa-26]: Moving to post-quantum cryptography: How enterprises can prepare now (Google Cloud blog, 2026-12-03) — https://cloud.google.com/blog/products/identity-security/moving-to-post-quantum-cryptography-how-enterprises-can-prepare-now — accessed 2026-12-11
+[^sa-29]: Spanner Omni authentication — https://docs.cloud.google.com/spanner-omni/authentication — accessed 2026-12-11
+[^sa-33]: Spanner schema and data model (splits) — https://docs.cloud.google.com/spanner/docs/schema-and-data-model — accessed 2026-12-11
+[^sa-34]: Spanner: TrueTime and external consistency — https://docs.cloud.google.com/spanner/docs/true-time-external-consistency — accessed 2026-12-11
+[^sa-35]: Spanner instance configurations — https://docs.cloud.google.com/spanner/docs/instance-configurations — accessed 2026-12-11
+[^sa-36]: Spanner compute capacity — https://docs.cloud.google.com/spanner/docs/compute-capacity — accessed 2026-12-11
+[^sa-37]: Spanner quotas and limits — https://docs.cloud.google.com/spanner/quotas — accessed 2026-12-11
+[^sa-38]: Spanner managed autoscaler — https://docs.cloud.google.com/spanner/docs/managed-autoscaler — accessed 2026-12-11
+[^sa-39]: Spanner backups overview — https://docs.cloud.google.com/spanner/docs/backup — accessed 2026-12-11
+[^sa-40]: Spanner point-in-time recovery — https://docs.cloud.google.com/spanner/docs/pitr — accessed 2026-12-11
+[^sb-4]: Spanner Graph algorithms overview — https://docs.cloud.google.com/spanner/docs/graph/graph-algorithms-overview — accessed 2026-12-11 (page last updated 2026-12-03)
+[^sb-7]: Differences between Spanner and Spanner Omni — https://docs.cloud.google.com/spanner-omni/differences — accessed 2026-12-11
+[^sb-8]: Spanner Graph overview (Spanner Omni) — https://docs.cloud.google.com/spanner-omni/spanner-graph-overview — accessed 2026-12-11 (page last updated 2026-12-03)
 
 
 ### 1.3 Security comparison
@@ -365,6 +416,8 @@ This lowers TigerGraph and raises Neptune and ArcadeDB, consistent with the comm
 | **GraphDB Enterprise** | Local, LDAP, OpenID Connect/OAuth, Kerberos [^sec87][^sec88] | X.509 client certificates [^sec88]; GDB tokens [^sec87] | Hierarchical RBAC plus statement-level FGAC (subject/predicate/object/context). Default policy is allow; admins bypass [^sec89] | HTTPS for client and cluster [^sec90] | Native AES-256-GCM, chosen at repository creation [^sec90] | Audit trail [^sec91] | None documented; supported JDK is 21 only [^vg3-1] | Graphwise: SOC 2 Type 2, ISO/IEC 27001:2022 (scope not stated) [^sec92]. HIPAA: not listed on the trust center [^vg3-2] |
 | **Amazon Neptune** (managed) | No native DB users found. IAM SigV4 when IAM DB auth is enabled; federation via IAM Identity Center [^sec56] | IAM roles (workload identity), SigV4 [^sec56]. mTLS: not documented (Neptune provides server certificates only; client auth is SigV4) [^vg3-3] | IAM actions `ReadDataViaQuery`, `WriteDataViaQuery`, `DeleteDataViaQuery` on the database resource [^sec57][^sec58]. No property level found | **TLS required** (HTTPS only), TLS ≥ 1.2, TLS 1.3 from engine 1.3.2.0 [^sec59] | KMS; you can supply your own key (default `aws/rds`). Fixed at creation [^sec60] | `neptune_enable_audit_log` (IAM ARN, payload) [^sec61] | **None documented.** AWS names hybrid ML-KEM for CloudFront, IAM, KMS, S3, ACM and Secrets Manager endpoints, not Neptune [^sec66]. Neptune's TLS page lists only classical ECDHE suites [^vg3-3] | SOC [^sec62], ISO 27001 [^sec63], HIPAA-eligible [^sec64], FedRAMP Moderate and High (GovCloud) [^sec65] |
 | **Azure Cosmos DB for Apache Gremlin** (managed) | Account key used as password (username `/dbs/<db>/colls/<graph>`) [^sec68]. No per-user identities. Entra data-plane RBAC is documented for NoSQL only [^sec70]; **not supported for Gremlin** (only the NoSQL API supports data-plane RBAC [^vg6-22]) | Primary/secondary key rotation [^sec69]. Managed identities recommended [^sec67]. Disabling keys (`disableLocalAuth`) is documented for NoSQL only [^sec70] | Account-level keys. No property level | Minimum TLS 1.2. TLS 1.3 enabled since 31 March 2025 [^sec73] | AES-256 always on; customer-managed keys at account creation [^sec71][^sec72] | Resource (data-plane) logs to Log Analytics [^sec74] in the `GremlinRequests` category (`CDBGremlinRequests` table) [^vg3-6] | None documented for Cosmos DB. Microsoft targets early quantum-safe adoption by 2029 and completion by 2033 [^vg3-7] | FedRAMP High (Cosmos DB) [^sec75]. SOC 2, ISO 27001 and HIPAA BAA: the Learn pages do not list per-service scope. It is in Appendices A and B of the Azure Compliance Offerings PDF on the Service Trust Portal [^sec76][^vg3-8] |
+| **Google Cloud Spanner Graph — managed** (Enterprise / Enterprise Plus; not benchmarked) | Google Cloud IAM principals; roles grantable "at the project, Spanner instance, and Spanner database levels"; backups have their own IAM policies [^sa-16]. No native database passwords, LDAP or Kerberos documented for managed Spanner | Clients use standard Google Cloud credentials (not verified on a Spanner page). Spanner-specific workload identity and client mTLS: not documented in the Spanner pages reviewed. VPC Service Controls listed as GA (summarised page; verbatim check pending) [^sa-22]. Private Service Connect for Google APIs exists; a Spanner-specific PSC page was not found [^sa-23] | IAM predefined roles (`databaseReader`, `databaseUser`, `fineGrainedAccessUser`, …) plus `roles/spanner.graphIntelligenceUser` for graph algorithms [^sa-16]. Fine-grained access control: SQL `CREATE ROLE` / `GRANT`, up to 100 roles per database, privileges on tables, **columns**, views and change streams [^sa-17][^sa-18]. **FGAC for property graphs or graph queries: not documented** [^sa-18] | Google "automatically manages and enforces TLS" [^sb-7]; client requests to Google Cloud services are TLS-protected and GFE-to-service traffic "is authenticated and encrypted" [^sa-20]. Intra-cluster: Google-internal ALTS [^sa-20] | On by default; CMEK through Cloud KMS, including Cloud EKM with Key Access Justification; must be chosen at database creation [^sa-19] | Admin Activity (`CreateDatabase`, `UpdateDatabaseDdl`, `SetIamPolicy`) and Data Access (`ExecuteSql`, `Read`, `Commit`) logs [^sa-21] | **Yes, at the Google API front end (not Spanner-specific).** Google states it protects data in transit with PQC "into cloud services (`google.com`, `*.googleapis.com`…)" and recommends hybrid `X25519MLKEM768`; Spanner clients connect to `spanner.googleapis.com`. Start date not documented; no Spanner-specific PQC statement [^sa-26]. ALTS uses a hybrid ML-KEM key exchange internally [^sa-20] | HIPAA (covered-services list) [^sa-24]. ISO 27001/27017/27018, SOC 1/2/3 and PCI DSS scope is published, but the Spanner row could not be extracted [^sa-25]. FedRAMP: not retrieved |
+| **Google Cloud Spanner Graph — Spanner Omni** (self-managed; not benchmarked) | Password via the OPAQUE protocol (requires TLS) or client certificates signed by the deployment CA; access tokens expire after 60 minutes [^sa-29]. Default `admin`/`admin` user to be changed immediately [^sa-29]. No LDAP, SSO or Kerberos documented | Client certificates (mTLS) [^sa-29]; server-to-server mTLS is mandatory [^sa-7] | Internal "IAM-like role system … separate from IAM"; **custom roles not supported** [^sa-29] | "You must configure TLS 1.3 for client-server connections and mutual TLS (mTLS) for server-server connections" [^sa-7]; included in the Developer edition [^sa-2] | **"Built-in encryption at rest isn't provided"**; use disk or filesystem encryption; no built-in CMEK [^sa-7] | Listed under enterprise security in the GA announcement [^sa-3] | Not documented. Omni endpoints are not `*.googleapis.com`, so Google's front-end PQC statement does not apply; terminate PQC TLS in front of Omni (see 1.10) | n/a (self-managed) |
 | **ehgraph** (Apache 2.0, pre-1.0) (benchmarked) | No user directory. `[auth] mode = "bearer"` or `"disabled"` [^sec97][^sec98]. Bolt `HELLO` basic/bearer maps to an ehgraph token [^sec99]. No LDAP, SSO or Kerberos documented | Static bearer tokens in `config.toml` grants [^sec98]. Rotation not documented. Backups to GCS via GKE Workload Identity or a service-account key [^sec101] | Per-namespace read and/or write grants. `namespace = "*"` is an operator grant. Health and metrics are unauthenticated [^sec97]. No roles, no property level | **No native TLS.** Bolt is "plaintext: loopback, or put TLS in front"; Bolt TLS is a ❌ TARGET [^sec99]. HTTP-listener TLS is not documented | Not documented | Not documented | n/a (no TLS) | n/a (no managed offering) |
 
 #### What the Community/free editions lack (verified)
@@ -406,6 +459,7 @@ Production deployments with TLS and authentication will be somewhat slower than 
 - **Cloud endpoints.**
   - AWS names CloudFront, IAM, KMS and S3 for hybrid ML-KEM, but not Neptune [^sec66].
   - We found no Microsoft statement for Cosmos DB.
+  - Google states PQC protection for traffic into `*.googleapis.com`, which covers managed Spanner's API endpoint, and recommends hybrid `X25519MLKEM768` [^sa-26]. Cloud Load Balancing has had PQ key exchange on by default since October 2026 [^sa-27]. Cloud KMS made ML-DSA and SLH-DSA signatures GA on 2026-07-16; ML-KEM KEMs are in Preview [^sa-28]. Spanner CMEK keys are symmetric, so the PQ signature algorithms do not apply there. Spanner Omni documents TLS 1.3 and mTLS but no PQC key exchange [^sa-7].
 
 #### Sources for 1.3
 
@@ -508,9 +562,18 @@ Production deployments with TLS and authentication will be somewhat slower than 
 [^sec99]: ehgraph wiki, Cypher (Bolt listener and feature table; `~/projects/ehgraph-wiki-sync/Cypher.md`; https://github.com/noetl/ehgraph/wiki/Cypher), read 2026-12-10
 [^sec101]: ehgraph wiki, Operations and Backups (`[backup] auth = "adc"`, Workload Identity; `~/projects/ehgraph-wiki-sync/Operations.md`, `Backups.md`), read 2026-12-10
 [^sec102]: Benchmark harness `~/projects/ehgraph-bench/bench/graph-db-eval/dbs/{neo4j,ehgraph,memgraph,falkordb,nebula,janusgraph,arcadedb}.sh` and `adapters/{cypher_bolt,nebula,janusgraph,arcadedb}.py`, read 2026-12-10
+[^sa-2]: Spanner Omni release notes — https://docs.cloud.google.com/spanner-omni/release-notes — accessed 2026-12-11
+[^sa-3]: Spanner Omni, now GA (Google Cloud blog, 2026-09-30) — https://cloud.google.com/blog/products/databases/spanner-omni-deploy-anywhere-version-of-spanner-is-now-ga — accessed 2026-12-11
+[^sa-20]: Encryption in transit for Google Cloud — https://docs.cloud.google.com/docs/security/encryption-in-transit — accessed 2026-12-11
+[^sa-22]: VPC Service Controls supported products and limitations — https://docs.cloud.google.com/vpc-service-controls/docs/supported-products — accessed 2026-12-11
+[^sa-23]: Private Service Connect overview — https://docs.cloud.google.com/vpc/docs/private-service-connect — accessed 2026-12-11
+[^sa-24]: HIPAA compliance on Google Cloud (supported services) — https://docs.cloud.google.com/docs/security/compliance/hipaa — accessed 2026-12-11
+[^sa-25]: Google Cloud services in scope (ISO/SOC/PCI) — https://cloud.google.com/security/compliance/services-in-scope — accessed 2026-12-11
+[^sa-27]: Post-quantum TLS for Cloud Load Balancing — https://docs.cloud.google.com/load-balancing/docs/post-quantum-tls — accessed 2026-12-11
+[^sa-28]: Cloud KMS release notes — https://docs.cloud.google.com/kms/docs/release-notes — accessed 2026-12-11
 
 
-Scope note: we benchmarked only single-node containers of Community/free editions (ehgraph, Neo4j Community, Memgraph, FalkorDB, ArcadeDB, NebulaGraph OSS, JanusGraph on BerkeleyDB) on one amd64 and one arm64 host [^ops41]. TigerGraph, GraphDB and Stardog were not benchmarked. Neptune and Cosmos DB are managed-only. Everything in this section about clustering, sharding, cloud services and sizing comes from vendor documentation. None of it was tested by us. "CE" = Community/free edition, "EE" = Enterprise/commercial edition.
+Scope note: we benchmarked only single-node containers of Community/free editions (ehgraph, Neo4j Community, Memgraph, FalkorDB, ArcadeDB, NebulaGraph OSS, JanusGraph on BerkeleyDB) on one amd64 and one arm64 host [^ops41]. TigerGraph, GraphDB and Stardog were not benchmarked. Neptune and Cosmos DB are managed-only. Spanner Graph was not benchmarked in either form (managed Spanner or Spanner Omni). Everything in this section about clustering, sharding, cloud services and sizing comes from vendor documentation. None of it was tested by us. "CE" = Community/free edition, "EE" = Enterprise/commercial edition.
 
 ### 1.4 Scaling comparison
 
@@ -526,12 +589,15 @@ Scope note: we benchmarked only single-node containers of Community/free edition
 | **ArcadeDB** (Apache 2.0) | Single server | HA "Concepts" and "Setup" pages exist [^ops29]. Raft (Apache Ratis): one leader, replicas serve reads; default write quorum MAJORITY [^vg4-27] | No sharding documented; full replication scales reads only [^vg4-27] | n/a | No published maximum graph size |
 | **Azure Cosmos DB for Apache Gremlin** | Managed, serverless/provisioned RU | Built-in global distribution: graph data replicated "across any Azure region"; multi-region writes can be enabled [^vg4-1][^vg4-2] | Automatic partitioning by partition key. 20 GB per logical partition; no limit on the number of logical partitions; up to 10,000 RU/s and 50 GB per physical partition [^ops24][^ops25] | Automatic (service-managed) [^ops25] | Vendor-reported: "graphs with billions of vertices and edges" [^ops26] |
 | **Amazon Neptune** (Database) / Neptune Analytics | Instance class scale-up | "Up to 15 read-replica DB instances" [^ops22] | Single writer; storage auto-grows (no user sharding) | Service-managed storage | Cluster volume up to **128 TiB** [^ops21]. Neptune Analytics keeps "your entire graph in memory" [^ops23] |
+| **Google Cloud Spanner Graph — managed** (Enterprise / Enterprise Plus) | Compute in nodes or processing units: 1 node = 1,000 PU; minimum 100 PU, in steps of 100 below one node [^sa-36] | Regional: 3 read-write replicas in 3 zones; optional read-only replicas (Enterprise) [^sa-35][^sb-1]. Dual-region and multi-region on Enterprise Plus only [^sa-35] | **Native write scale-out:** "Spanner automatically adds and removes split boundaries based on size and load", including load-based splitting of hot key ranges [^sa-33]. No user sharding | Automatic splits [^sa-33]; managed autoscaler on Enterprise editions (minimum ≥ 1 node, maximum ≤ 10× minimum) [^sa-38] | 10 TiB storage per node; **no single maximum database size published** [^sa-36]. Graph limits: 250 property graphs per database, 100 joins per graph query, quantified-path depth 100 [^sa-37]. Vendor claim: graph algorithms (Preview) scale to "tens of billions of edges" [^sb-4] |
+| **Google Cloud Spanner Graph — Spanner Omni** (self-managed) | Servers sized at 4 GB RAM per vCPU [^sa-4]; same distributed engine as managed Spanner [^sb-7] | Single-zone (≥ 3 servers), multi-zone (≥ 3 zones, 3 servers per zone recommended) or multi-cluster topologies [^sa-1] | As managed (same engine) [^sb-7]; **no geo-partitioning or tiered storage** [^sa-7] | Scale-out deployments upgrade without downtime [^sb-7]; autoscaling not documented | 500 GB storage per vCPU sizing rule [^sa-4]. No published maximum. "Scale-up graph algorithms" not supported [^sa-7] |
 | **GraphDB** Free / EE | Single server | Cluster: "requires a GraphDB Enterprise license" [^ops37] | No sharding documented; cluster nodes each hold a full replica (quorum replication) [^vg4-17] | n/a | LDBC SNB Interactive audited at SF30 [^ops39] |
 | **ehgraph** 0.1.0 (Apache 2.0 [^ops46]) | Single process; whole graph resident in RAM [^ops43] | None: "There is no replica, no election, and no sharding" [^ops42] | None [^ops42] | n/a | Vendor-reported: about 670–1,660 B per element; 10^6 elements ≈ 1.6 GiB [^ops43] |
 
 Notes:
 - **Memgraph formula:** the per-node and per-edge figures came through a summarised page fetch, not verbatim text. Re-check them before quoting externally.
-- **LDBC:** among the products in scope, only TigerGraph (BI, SF10000) and GraphDB (Interactive, SF30) have audited LDBC SNB results [^ops39][^ops40].
+- **LDBC:** among the products in scope, only TigerGraph (BI, SF10000) and GraphDB (Interactive, SF30) have audited LDBC SNB results [^ops39][^ops40]. None was found for Spanner Graph.
+- **Spanner Graph sizes** are architectural limits from Google's docs, not reported graph deployments.
 
 ### 1.5 Runtime environments
 
@@ -547,6 +613,8 @@ Notes:
 | ArcadeDB | Yes | Official Helm chart (repo helm.arcadedb.com, StatefulSet) [^vg4-30] | No managed service; self-run AWS/Azure Marketplace images [^vg4-31] | Measured amd64 and arm64 [^ops41] | Only profile baselines (default 800 MB RAM); no sizing by data volume [^vg4-32] | 135 / 135; 78.3 / 95.9 |
 | Cosmos DB Gremlin | No (managed only) | n/a | Azure only [^ops26] | n/a | Throughput is RU-based; capacity via partitions [^ops25] | not benchmarked |
 | Amazon Neptune | No (managed only) | n/a | AWS only [^ops22] | n/a | Instance sizing: AWS guidance, about two thirds of instance memory goes to the buffer-pool cache; scale up if cache hit rate stays below 99.9% [^vg4-3]. Storage up to 128 TiB [^ops21]; no limit on vertex/edge count [^vg4-12] | not benchmarked |
+| Spanner Graph — managed | No (managed only) | n/a | Google Cloud only; graph needs the Enterprise or Enterprise Plus edition [^sb-2] | n/a | 10 TiB per node; keep CPU below 65% (regional) or 45% per region (multi-region) [^sa-36]. No graph-specific sizing published | not benchmarked |
+| Spanner Graph — Spanner Omni | Yes: on-premises Linux (RHEL 9, Ubuntu 22, kernel ≥ 5.3) on VMs or containers [^sa-4][^sa-1] | Helm chart; no operator documented [^sa-1][^sb-6] | Not a managed service. Self-managed on Google Cloud (GKE, Compute Engine), AWS (EKS, EC2) and, since 2026-12-02, Azure (AKS, VMs) [^sb-6][^sb-11] | **x86-64 only** for Linux servers; Apple M1–M3 on macOS for development only; Linux arm64 server not documented [^sa-4] | 4 GB RAM and 500 GB storage per vCPU; 500 IOPS and 30 MB/s per vCPU; "Local disks aren't supported" [^sa-4][^sa-1] | not benchmarked |
 | GraphDB | Yes | Official GraphDB Helm chart (12.7.3) [^ops38] | AWS Marketplace (AMIs and 12-core cluster SaaS) [^vg4-20]; vendor also states Azure Marketplace SaaS [^vg4-21] | amd64 and arm64 Docker images [^vg4-22]; Arm AMI [^vg4-20] | Docs: 1.5B statements → 43 GB RAM; 3B → 74 GB [^vg4-23] | not benchmarked |
 | ehgraph | Container (multi-arch amd64/arm64 index on GHCR) [^ops44] | Plain StatefulSet template, 1 replica, ReadWriteOnce volume; no operator [^ops43] | None | amd64 and arm64 images [^ops44]; measured on both [^ops41] | ≈ 670 B/element bare to ≈ 1,660 B/element with properties, plus about 20% allocator overhead [^ops43]. For 1.1B elements that is ≈ 0.7–1.8 TB RAM on one node before allocator overhead (≈ 0.9–2.2 TB with it). Its design point is ~10^6 elements [^ops41] | 4,080 / 4,129; 297 / 297 |
 
@@ -568,14 +636,17 @@ Notes:
 | ArcadeDB | JVM tuning | Official Helm chart (arcadedb-helm) [^vg5-43] | `BACKUP DATABASE` / Studio / auto-backup scheduler, full zip [^vg5-44]; upgrade converts on-disk format on open, downgrade via export [^vg5-45] | Prometheus metrics plugin (`/prometheus`) [^vg5-46] | No first-party managed service found | AWS: Community Edition AMIs (x86_64, arm64) [^vg5-47][^vg5-48]; no Azure or GCP listing found | Own team feasible for single node |
 | Cosmos DB Gremlin | Cloud engineer (RU and partition-key design) [^ops24] | Fully managed | Service-managed: periodic backup by default (every 4 h, 2 copies kept); continuous backup with point-in-time restore (7/30/35 days) supports Gremlin [^vg5-3][^vg5-4] | Azure Monitor metrics by default; Gremlin metrics and CDBGremlinRequests logs via diagnostic settings [^vg5-5] | Native Azure service | n/a (first-party) | Outsourced by design |
 | Amazon Neptune | Cloud engineer | Fully managed | Service-managed: continuous incremental backups, PITR within 1–35 days, manual snapshots [^vg5-6]; minor/patch engine updates in the weekly maintenance window [^vg5-7] | CloudWatch metrics (AWS/Neptune namespace) [^vg5-8] | Native AWS service | n/a (first-party) | Outsourced by design |
+| Spanner Graph — managed | Cloud engineer; GoogleSQL / GQL skills [^sb-8] | Fully managed: "deployment, patching, backups, and maintenance"; updates without downtime [^sb-7]. Managed autoscaler (Enterprise editions) [^sa-38] | Backups retained up to 1 year; incremental backups (Enterprise editions); default daily backup with 7-day retention; copy across regions or projects [^sa-39]. PITR up to 7 days [^sa-40]. Edition change takes about 10 minutes with zero downtime; downgrading from Enterprise requires deleting all property graphs [^sb-1] | Cloud Monitoring, including an edition feature-usage metric that reports graph use [^sb-1]. Spanner Studio graph visualisation, Spanner Graph notebook; gdotv, Graphistry, Kineviz GraphXR, Linkurious integrations [^sb-16] | Native Google Cloud service | n/a (first-party) | Outsourced by design |
+| Spanner Graph — Spanner Omni | Own SRE team: the operator installs, patches, backs up and maintains it [^sb-7] | Helm chart (v2.0.0 needs 2026.r4-lts.3 or later); no operator documented [^sb-11][^sa-1] | Manual upgrades, no downtime for scale-out deployments, downtime on a single server [^sb-7][^sb-6]. LTS release 2026.r4-lts gets security fixes for up to one year [^sa-2]. PITR up to 30 days; no incremental backups [^sa-7]. Backups to external storage, including Azure Blob [^sb-11]. Production needs a Commercial licence and a monthly usage report [^sa-6] | OpenTelemetry trace export (Jaeger in the Helm chart), metrics and health-check endpoints; Prometheus format not verified [^sb-11]. `spanner admin diagnostics create` [^sb-6] | None (self-managed); Cloud Customer Care support with the Commercial edition [^sb-5] | Not documented in the sources reviewed | Own team plus vendor support. **No SLA**: "Availability depends on your infrastructure and configuration" [^sa-7] |
 | GraphDB | DBA; RDF skills | Official Helm [^ops38] | Backup/restore REST API incl. cloud backup to S3, Azure Blob, GCS [^vg5-49]; version-specific migration steps, no automatic revert [^vg5-50] | Prometheus-scrapable `/rest/monitor/*` endpoints [^vg5-51] | GraphDB Managed Evaluation (non-production SaaS) [^vg5-52] | AWS: Enterprise BYOL AMIs (x86, ARM) and Managed Evaluation [^vg5-53][^vg5-52]; Azure: Enterprise 12-core cluster listing [^vg5-54]; no GCP listing found | Vendor-assisted for EE cluster [^ops37] |
 | ehgraph | Own team (Rust/K8s); single node | StatefulSet template plus NoETL lifecycle playbooks (deploy, backup, restore, status) [^ops43] | `ehgraph backup` / admin API to filesystem or GCS prefix; restore Job [^ops42][^ops43][^ops45]. Upgrade: `redeploy` lifecycle playbook (new image); no migration tool, on-disk files carry strict `format` markers so an older build refuses to open newer data (roll forward or restore a backup) [^vg5-1][^vg5-2] | Prometheus `/metrics` incl. backup lag [^ops43] | None | None | Own team only (no vendor) |
 
 **Recommendations on operating model:**
 - **HA, backup and metrics often need Enterprise.** Neo4j (online backup, Prometheus, clustering) [^ops4][^ops7][^ops8], Memgraph (HA, metrics) [^ops12][^ops17], NebulaGraph (data rebalance) [^ops1] and GraphDB (cluster) [^ops37] reserve these for paid editions. Budget an EE subscription, or a managed service, for any production HA requirement.
 - **Graphs that fit one machine's RAM:** run a single self-managed node with the free edition and scheduled offline backups. This is a small own-team workload (Neo4j CE, Memgraph, FalkorDB, ArcadeDB, ehgraph).
-- **About 1B edges or more with write scale-out:** only TigerGraph EE/Savanna [^ops30], NebulaGraph (static hash partitioning on vertex ID, `partition_num` fixed per space [^vg5-39][^vg5-40]; data rebalance is EE [^ops1]), JanusGraph on a distributed backend [^ops27], and Cosmos DB [^ops25] document native partitioning. Of these, JanusGraph carries the highest own-team burden. Neptune scales reads to 15 replicas and storage to 128 TiB with a single writer [^ops21][^ops22].
-- **Default to managed** (AuraDB, Savanna, Memgraph Cloud, Neptune, Cosmos DB) unless the team already runs JVM and distributed-storage operations. The cloud coverage differs: AuraDB runs on all three clouds; Memgraph Cloud on AWS only; Savanna on AWS only per its FAQ (GCP and Azure are listed as in progress) [^vg5-29]; the product page's "AWS, Azure, GCP" refers to cloud integrations, and Azure/GCP users are pointed to TigerGraph Cloud Classic [^ops10][^ops16][^ops32].
+- **About 1B edges or more with write scale-out:** only TigerGraph EE/Savanna [^ops30], NebulaGraph (static hash partitioning on vertex ID, `partition_num` fixed per space [^vg5-39][^vg5-40]; data rebalance is EE [^ops1]), JanusGraph on a distributed backend [^ops27], and Cosmos DB [^ops25] document native partitioning. Spanner (managed and Omni) splits data automatically by size and load [^sa-33]. Of these, JanusGraph carries the highest own-team burden. Neptune scales reads to 15 replicas and storage to 128 TiB with a single writer [^ops21][^ops22].
+- **Spanner, like Neo4j (Aura / EE), comes as both a managed service and a self-managed build of the same engine** [^sb-7]. The self-managed build, Spanner Omni, runs on-premises, on AWS, on Azure or on Google Cloud [^sb-6][^sb-11]. It has no SLA, no built-in encryption at rest, and its production licence is by quote [^sa-7][^sa-5].
+- **Default to managed** (AuraDB, Savanna, Memgraph Cloud, Neptune, Cosmos DB, managed Spanner) unless the team already runs JVM and distributed-storage operations. The cloud coverage differs: AuraDB runs on all three clouds; Memgraph Cloud on AWS only; Savanna on AWS only per its FAQ (GCP and Azure are listed as in progress) [^vg5-29]; the product page's "AWS, Azure, GCP" refers to cloud integrations, and Azure/GCP users are pointed to TigerGraph Cloud Classic [^ops10][^ops16][^ops32].
 - **ehgraph is single-node and RAM-resident with no replication** [^ops42]. Its K8s/playbook tooling and Prometheus metrics suit an own-team, small-graph deployment. It is not a scale-out option today.
 - **Before committing, confirm every marketplace listing above** with the vendor (listings were found by search on 2026-12-11; several Azure pages could not be opened, and no GCP Marketplace listing was found for any self-managed product here).
 
@@ -628,17 +699,22 @@ Notes:
 [^ops45]: ehgraph wiki, Backups.md (~/projects/ehgraph-wiki-sync, accessed 2026-12-10)
 [^ops46]: ehgraph LICENSE, Apache License 2.0 (~/projects/ehgraph-bench/LICENSE, accessed 2026-12-10)
 [^ops47]: NebulaGraph 3.8.0, Job statements — https://docs.nebula-graph.io/3.8.0/3.ngql-guide/4.job-statements/ (accessed 2026-12-10)
+[^sa-4]: Spanner Omni system requirements — https://docs.cloud.google.com/spanner-omni/system-requirements — accessed 2026-12-11
+[^sb-5]: Spanner Omni editions overview — https://docs.cloud.google.com/spanner-omni/editions-overview — accessed 2026-12-11
+[^sb-6]: Spanner Omni overview — https://docs.cloud.google.com/spanner-omni/overview — accessed 2026-12-11 (page last updated 2026-12-03)
+[^sb-11]: Spanner Omni release notes — https://docs.cloud.google.com/spanner-omni/release-notes — accessed 2026-12-11 (page last updated 2026-12-03)
+[^sb-16]: Work with Spanner Graph visualization tools and integrations — https://docs.cloud.google.com/spanner/docs/graph/visualization-integrations — accessed 2026-12-11
 
 
 ### 1.7 Illustrative 3-year TCO
 
-> **ILLUSTRATIVE — NOT A QUOTE.** These figures are list prices fetched on 2026-12-10, multiplied by the stated assumptions. Real costs depend on workload sizing, negotiated discounts, reserved or committed-use pricing and support tiers. Every "by quote" licence has to be priced by the vendor. None of these numbers come from our benchmark, which tested only single-node Community/free editions, and no TigerGraph benchmark figures are used.
+> **ILLUSTRATIVE — NOT A QUOTE.** These figures are list prices fetched on 2026-12-10 (Spanner prices on 2026-12-11), multiplied by the stated assumptions. Real costs depend on workload sizing, negotiated discounts, reserved or committed-use pricing and support tiers. Every "by quote" licence has to be priced by the vendor. None of these numbers come from our benchmark, which tested only single-node Community/free editions, and no TigerGraph benchmark figures are used.
 
 #### Reference deployments
 
 | Ref | Graph | Raw size | Topology | Region | Availability target |
 |---|---|---|---|---|---|
-| **R1** Small HA production | ~50M nodes / 500M edges | ~200 GB | 3-node HA cluster or managed equivalent | 1 region (AWS us-east-1 / Azure East US) | 99.9% |
+| **R1** Small HA production | ~50M nodes / 500M edges | ~200 GB | 3-node HA cluster or managed equivalent | 1 region (AWS us-east-1 / Azure East US / Google Cloud us-east1) | 99.9% |
 | **R2** Large | ~1B edges | ~1–2 TB (1.5 TB used below) | Horizontal scale or large single nodes, HA | 1 region | 99.95% |
 
 #### Assumptions (all are parameters, none are sourced facts)
@@ -649,13 +725,14 @@ Notes:
 | A2 | Pricing basis | On-demand / pay-as-you-go list prices. No reserved instances, savings plans, committed-use or EDP discounts. No tax. |
 | A3 | Egress / data transfer / cross-AZ traffic | Excluded |
 | A4 | Stored size including indexes and overhead | 1.5 × raw: R1 = 300 GB, R2 = 2,250 GB |
-| A5 | Backup / snapshot storage | Neptune: 1 × stored size. Self-managed: 400 GB (R1) / 3,000 GB (R2) of EBS snapshots. Cosmos DB: default periodic backup (every 4 h, two copies kept) is free [^vg6-24] |
+| A5 | Backup / snapshot storage | Neptune and managed Spanner: 1 × stored size. Self-managed: 400 GB (R1) / 3,000 GB (R2) of EBS snapshots. Cosmos DB: default periodic backup (every 4 h, two copies kept) is free [^vg6-24] |
 | A6 | Neptune Standard I/O rate (averaged over the year) | R1 2,000 I/O/s; R2 10,000 I/O/s |
 | A7 | Cosmos DB provisioned throughput (standard, single-region write, manual) | R1 20,000 RU/s; R2 100,000 RU/s. Microsoft publishes no per-traversal RU cost (charges must be measured per request; `in()` traversals fan out across partitions), so adequacy is unproven [^vg6-23][^vg6-25] |
 | A8 | Neo4j AuraDB Business Critical instance memory | R1 256 GB; R2 1,024 GB. The per-GB unit is instance memory: Aura compute is billed in GB-hours of RAM capacity, with a free storage quota of 2 × RAM and extra storage billed in GB-hours [^vg6-7]. R2's 2,250 GB stored exceeds the 2,048 GB quota; the overage is not modelled |
 | A9 | Self-managed VM profiles | **S1** = 3 × r7i.4xlarge + 3 × 500 GB gp3. **S2a** (sharded: NebulaGraph, JanusGraph+Cassandra) = 6 × r7i.8xlarge + 6 × 1,200 GB gp3. **S2b** (full copy per node: ArcadeDB, Neo4j EE, Stardog, GraphDB) = 3 × r7i.16xlarge + 3 × 3,000 GB gp3. gp3 runs at baseline with no extra IOPS or throughput purchased. |
-| A10 | Ops staffing (**ASSUMPTION, not sourced**) | Loaded cost $200,000 per SRE FTE per year. Self-managed: 0.5 FTE (R1) and 1.0 FTE (R2). Managed services: 0.1 FTE (R1) and 0.2 FTE (R2). |
+| A10 | Ops staffing (**ASSUMPTION, not sourced**) | Loaded cost $200,000 per SRE FTE per year. Self-managed (including Spanner Omni): 0.5 FTE (R1) and 1.0 FTE (R2). Managed services (including managed Spanner): 0.1 FTE (R1) and 0.2 FTE (R2). |
 | A11 | Co-location | Control and query services (e.g. NebulaGraph metad/graphd, Cassandra for JanusGraph) run on the same VMs. No load balancer, monitoring or bastion costs. |
+| A12 | Managed Spanner sizing (**ASSUMPTION, not sourced**) | R1 = 3 nodes (3,000 PU); R2 = 10 nodes (10,000 PU). Google publishes no graph-specific node sizing; storage is not the constraint (10 TiB per node [^sa-36]). Node price includes all replicas of the configuration [^sb-3]. Each extra node on Enterprise regional adds 1.23 × 8,760 = $10,775 per year ($32,324 over 3 years). Graph algorithms (Preview) are billed separately as Data Boost serverless processing units and are not modelled [^sb-4]. Inter-region replication charges fall under A3 and are excluded [^sb-3] |
 
 #### Unit list prices used
 
@@ -674,6 +751,12 @@ Notes:
 | Neo4j AuraDB Professional / Business Critical | $0.09 / $0.20 per GB-hour ($65 / $146 per GB-month). Storage, I/O, backup and data transfer are included. | Region not stated | [^tco5][^tco6] |
 | TigerGraph Savanna Standard / Business Critical | $45 / $126 per GB-month, "US/Tier 1" | US / Tier 1 | [^tco9] |
 | ArcadeDB support, Gold | $599 per server per month | n/a | [^tco13] |
+| Managed Spanner compute, Enterprise / Enterprise Plus, regional | $1.23 / $1.71 per node-hour, all 3 replicas included | us-central1 / us-east1 (identical) | [^sb-3] (as served 2026-12-11) |
+| Managed Spanner compute, Enterprise Plus, multi-region nam3 | $2.964 per node-hour | nam3 | [^sb-3] |
+| Managed Spanner SSD storage: regional / nam3 | $0.30 / $0.42 per GiB-month | us-east1 / nam3 | [^sb-3] |
+| Managed Spanner backup storage: regional / multi-region | ≈ $0.10 / ≈ $0.30 per GiB-month | us-east1 / nam3 | [^sb-3] |
+| Managed Spanner committed use discounts (not applied, see A2) | 20% (1 year) / 40% (3 years) | all | [^sb-1] |
+| Spanner Omni Commercial | Annual subscription per vCPU; no price list ("contact Google") | n/a | [^sa-5] |
 
 #### R1 — Small HA production (~200 GB raw), per year and 3-year
 
@@ -682,6 +765,9 @@ Notes:
 | Amazon Neptune Standard, 3 × db.r8g.4xlarge (1 writer + 2 replicas) | $71,076: instances 3 × 2.208 × 8,760 = 58,026 + storage 300 × 0.10 × 12 = 360 + I/O 2,000/s × 31.536M s / 1M × 0.20 = 12,614 + backup 300 × 0.021 × 12 = 76 [^tco3] | Included | 0.1 FTE = $20,000 | **$273,229** |
 | Amazon Neptune I/O-Optimized, 3 × db.r8g.4xlarge | $79,221: 3 × 2.9808 × 8,760 = 78,335 + 300 × 0.225 × 12 = 810 + backup 76 [^tco3] | Included | $20,000 | **$297,663** |
 | Azure Cosmos DB for Apache Gremlin, 20,000 RU/s | $14,916: 200 × 0.008 × 8,760 = 14,016 + 300 × 0.25 × 12 = 900 [^tco4]. Availability-zone or multi-region surcharges not modelled. | Included | $20,000 | **$104,748** (RU/s adequacy unproven, see A7) |
+| Google Cloud Spanner Graph, managed Enterprise, regional us-east1, 3 nodes (A12) | $33,764: compute 3 × 1.23 × 8,760 = 32,324 + SSD storage 300 × 0.30 × 12 = 1,080 + backup 300 × 0.10 × 12 = 360 [^sb-3]. Regional 99.99% configuration [^sb-1] | Included | 0.1 FTE = $20,000 | **$161,293** (3-year CUD at $0.738/node-hour would cut compute to $19,395/yr [^sb-3]) |
+| Google Cloud Spanner Graph, managed Enterprise Plus, multi-region nam3, 3 nodes (A12) | $80,486: 3 × 2.964 × 8,760 = 77,894 + 300 × 0.42 × 12 = 1,512 + backup 300 × 0.30 × 12 = 1,080 [^sb-3]. Adds cross-region DR, up to 99.999% [^sb-1] | Included | $20,000 | **$301,458** |
+| Spanner Omni Commercial (self-managed) | Not costed. Omni's sizing rule (500 GB storage and 500 IOPS per vCPU, x86-64 only [^sa-4]) does not fit the S1 profile: 3 × 16 vCPU would need 24,000 GB of disk against S1's 1,500 GB, and the r7g variant is not a supported server CPU | By quote (annual per vCPU) [^sa-5] | 0.5 FTE = $100,000 | **By quote + infra (not costed) + $300,000** |
 | Neo4j AuraDB Business Critical, 256 GB | $448,512: 256 × 0.20 × 8,760 [^tco5] (= 256 × 146 × 12 [^tco6]). Multi-zone, 99.95% SLA. | Included | $20,000 | **$1,405,536** |
 | Neo4j AuraDB Professional | Does not meet R1: single-zone, no SLA, maximum 128 GB memory [^tco6] | — | — | n/a |
 | TigerGraph Savanna Standard, 200 GB | $108,000: 200 × 45 × 12 [^tco9]. The pricing page does not define the GB basis and names this tier "Savanna" [^vg6-8]. The Savanna docs bill by workspace size per hour, with HA as an optional multiplier (2.8× for 3 replicas up to TG-8, 1.95× above) [^vg6-9]. Only Business Critical lists multi-zone and 99.95% uptime [^vg6-8]. | Included | $20,000 | **$384,000** |
@@ -701,6 +787,9 @@ Notes:
 | Amazon Neptune Standard, 3 × db.r8g.16xlarge (single writer; scales reads only) | $298,444: 3 × 8.832 × 8,760 = 232,105 + 2,250 × 0.10 × 12 = 2,700 + I/O 10,000/s → 315,360M × 0.20 = 63,072 + backup 2,250 × 0.021 × 12 = 567 [^tco3] | Included | 0.2 FTE = $40,000 | **$1,015,332** |
 | Amazon Neptune I/O-Optimized, 3 × db.r8g.16xlarge | $319,984: 3 × 11.9232 × 8,760 = 313,342 + 2,250 × 0.225 × 12 = 6,075 + 567 [^tco3] | Included | $40,000 | **$1,079,951** |
 | Azure Cosmos DB for Apache Gremlin, 100,000 RU/s | $76,830: 1,000 × 0.008 × 8,760 = 70,080 + 2,250 × 0.25 × 12 = 6,750 [^tco4] | Included | $40,000 | **$350,490** (RU/s adequacy unproven, see A7) |
+| Google Cloud Spanner Graph, managed Enterprise, regional us-east1, 10 nodes (A12; automatic splits scale writes [^sa-33]) | $118,548: 10 × 1.23 × 8,760 = 107,748 + 2,250 × 0.30 × 12 = 8,100 + backup 2,250 × 0.10 × 12 = 2,700 [^sb-3] | Included | 0.2 FTE = $40,000 | **$475,644** |
+| Google Cloud Spanner Graph, managed Enterprise Plus, multi-region nam3, 10 nodes (A12) | $279,086: 10 × 2.964 × 8,760 = 259,646 + 2,250 × 0.42 × 12 = 11,340 + backup 2,250 × 0.30 × 12 = 8,100 [^sb-3] | Included | $40,000 | **$957,259** |
+| Spanner Omni Commercial (self-managed) | Not costed (sizing rule as in R1 [^sa-4]) | By quote [^sa-5] | 1.0 FTE = $200,000 | **By quote + infra (not costed) + $600,000** |
 | Neo4j AuraDB Business Critical, 1,024 GB (maximum 2 TB memory on AWS/GCP, 5 TB storage [^tco6]) | $1,794,048: 1,024 × 0.20 × 8,760 [^tco5] | Included | $40,000 | **$5,502,144** |
 | TigerGraph Savanna Standard, 1,500 GB | $810,000: 1,500 × 45 × 12 [^tco9] (GB basis not defined on the pricing page; HA not included unless the docs' HA multiplier applies [^vg6-8][^vg6-9]) | Included | $40,000 | **$2,550,000** (Business Critical at $126: $6,924,000) |
 | Self-managed sharded OSS on S2a: NebulaGraph CE, JanusGraph + Cassandra | $119,971: 6 × 2.1168 × 8,760 = 111,259 + gp3 7,200 × 0.08 × 12 = 6,912 + snapshots 3,000 × 0.05 × 12 = 1,800 [^tco1][^tco2] | $0 | 1.0 FTE = $200,000 | **$959,913** |
@@ -717,8 +806,9 @@ Notes:
 
 - **Staffing drives self-managed TCO.** At A10, staffing is 77% of the S1 3-year total ($300,000 of $388,484). Halving the FTE assumption changes the ranking against the managed services.
 - **Community editions and HA.** Neo4j, Memgraph (automatic failover), GraphDB and Stardog put HA in paid editions. ArcadeDB and JanusGraph provide HA under Apache 2.0 [^tco14]. A $0-licence row therefore meets the R1/R2 HA requirement only for engines that ship free HA.
-- **Published list prices.** Among the commercial products, only the managed tiers publish prices: Neo4j AuraDB [^tco5], TigerGraph Savanna [^tco9] and FalkorDB Cloud ("from $350/8GB/month" Pro, Enterprise "tailored") [^tco12]. FalkorDB Cloud is not extrapolated to R1/R2: list prices stop at 8 GB (Startup from $73/1GB/month, Pro from $350/8GB/month) and larger deployments are Enterprise tailored pricing [^vg6-5]. Every self-managed enterprise licence is by quote [^tco5][^tco7][^tco8][^tco9][^tco10][^tco11].
-- **SLAs.** Neptune's SLA is 99.99% per month for Multi-AZ clusters (99.5% for single-AZ), so the multi-instance Neptune configurations meet both targets [^vg6-18]. Microsoft states 99.999% availability for multi-region Cosmos DB accounts [^vg6-19], but the single-region percentages that apply to the configurations above are published only in the downloadable Online Services SLA, which was not checked. Only AuraDB Business Critical's 99.95% was confirmed [^tco6].
+- **Published list prices.** Among the commercial products, only the managed tiers publish prices: Neo4j AuraDB [^tco5], TigerGraph Savanna [^tco9], managed Spanner [^sb-3] and FalkorDB Cloud ("from $350/8GB/month" Pro, Enterprise "tailored") [^tco12]. FalkorDB Cloud is not extrapolated to R1/R2: list prices stop at 8 GB (Startup from $73/1GB/month, Pro from $350/8GB/month) and larger deployments are Enterprise tailored pricing [^vg6-5]. Every self-managed enterprise licence is by quote [^tco5][^tco7][^tco8][^tco9][^tco10][^tco11], including Spanner Omni Commercial [^sa-5].
+- **SLAs.** Neptune's SLA is 99.99% per month for Multi-AZ clusters (99.5% for single-AZ), so the multi-instance Neptune configurations meet both targets [^vg6-18]. Microsoft states 99.999% availability for multi-region Cosmos DB accounts [^vg6-19], but the single-region percentages that apply to the configurations above are published only in the downloadable Online Services SLA, which was not checked. Only AuraDB Business Critical's 99.95% was confirmed [^tco6]. Managed Spanner's documented percentages are 99.99% for regional configurations (Standard and Enterprise) and up to 99.999% for Enterprise Plus multi-region [^sb-1]; the SLA page itself could not be read [^sa-35]. Spanner Omni has no SLA [^sa-7].
+- **Managed Spanner** is the lowest-cost managed option costed here that also passes F1 (Cosmos DB is lower but fails F1), but only under assumption A12. At R1 the Enterprise regional option ($161,293) is 59% of Neptune Standard ($273,229); at R2 ($475,644) it is 47% of Neptune Standard ($1,015,332). Because Spanner scales out writes [^sa-33], R2 is sized by node count, not by a larger single writer. If R2 needed 30 nodes rather than 10, compute alone would add 20 × $32,324 = $646,480 over 3 years. Validate node counts in the PoC (1.10).
 - **ehgraph** is not costed. It is single-node with no HA [^tco14], so it does not meet R1/R2.
 
 #### Sources for 1.7
@@ -748,7 +838,7 @@ Notes:
   - Native C++: Memgraph, NebulaGraph and the TigerGraph core. These have no GC and a small footprint, but no language-level memory safety [^ea-31][^ea-33][^eb-1][^eb-5][^eb-27].
   - Rust: ehgraph, and FalkorDB from 6.x. FalkorDB 6.x still links C libraries (GraphBLAS, LAGraph, RediSearch), and its C 4.x line is still released in parallel [^ed-2][^ea-58][^ea-61][^ea-63].
   
-  Neptune and Cosmos DB do not disclose their implementation [^ed-18][^ed-37].
+  Neptune, Cosmos DB and Spanner do not disclose their implementation [^ed-18][^ed-37]. For Spanner, Google states only that managed Spanner and Spanner Omni "share the same distributed database engine", with Paxos replication and TrueTime (hardware clocks when managed, a software-defined TrueTime API on Omni) [^sb-7][^sb-3].
 - **Memory safety did not prevent serious flaws.** JVM engines still produced critical logic and authentication flaws:
   - ArcadeDB published 65 advisories in Apr–Dec 2026 (7 critical), so only ≥ 26.12.1 is acceptable [^ec-4][^ec-5].
   - GraphDB needs ≥ 11.5.2 for GDB-SA-2026-001 [^ec-41].
@@ -759,6 +849,7 @@ Notes:
   - Stalled: open-source NebulaGraph. Its last release was 3.8.0 (2024-05-17), and its 3.x drivers last shipped in October 2024 [^eb-1][^eb-9].
   - Frozen: the Cosmos DB Gremlin surface. Its drivers are pinned to TinkerPop 3.4.13 (2022), against 3.8.3 upstream [^ed-37][^ed-39][^ed-20].
   - Slow: JanusGraph, which had a two-year gap between 1.1.0 and 1.2.0 [^eb-47].
+  - New and moving fast: Spanner Omni went GA on 2026-09-30 and has had several releases and patches since, the latest in late November 2026. Spanner client libraries released in November and December 2026 [^sb-11][^sb-13].
 - **Archived and deprecated parts to plan around:**
   - FalkorDB removed Bolt in 4.20.0 [^ea-84].
   - Memgraph's `mage` repository is archived; MAGE has been part of `memgraph/memgraph` since 3.8.0 [^ea-39][^ea-40].
@@ -766,11 +857,13 @@ Notes:
   - Stardog ML is to be removed in 13 [^ec-31].
   - GraphDB's Solr connector is to be removed in 12 [^ec-41].
   - Neptune's `gremlin-java-sigv4` is deprecated and archived [^ed-28].
+  - Spanner's java-spanner, java-spanner-jdbc, python-spanner and nodejs-spanner repositories are archived. Java and Python moved to Google's monorepos; the Node location was not verified [^sb-13].
 - **Algorithms: the open-source vs commercial split varies widely.**
   - Broad built-in sets with no paid tier: ArcadeDB (about 70 `algo.*` procedures) and FalkorDB [^ec-8][^ea-79].
   - Gated: Neo4j GDS Community is capped at 4 cores and 3 models [^ea-21]. Memgraph's dynamic algorithms are Enterprise-only [^ea-51]. NebulaGraph moves algorithms to Enterprise 5.x, and its open-source Spark library last released in 2024 [^eb-21][^eb-17].
   - Spark-only: Stardog and JanusGraph [^ec-28][^eb-56].
   - None: ehgraph and Cosmos DB [^ed-11][^ed-37].
+  - Managed only and still Preview: Spanner Graph algorithms, run as `CALL` in GQL on Data Boost compute. Spanner Omni does not support them [^sb-4][^sb-7].
   - Roadmaps: only FalkorDB publishes an algorithm roadmap (Leiden/Louvain, A* and CCH being ported to 6.x) [^ea-58].
 - **Extension isolation is weak almost everywhere.** User code runs in-process and unsandboxed in:
   - Neo4j procedures (allowlist default `*`) [^ea-24];
@@ -786,8 +879,8 @@ Notes:
   - ArcadeDB's `OPTIONAL` TLS modes can send passwords in clear [^ec-11].
   - ehgraph has no TLS at all [^ed-11].
   
-  Only the managed services are TLS-only (Neptune, Cosmos DB) [^ed-36][^ed-48]. Client mTLS is available in Neo4j, JanusGraph, FalkorDB (via Redis) and GraphDB (Enterprise only) [^ea-29][^eb-58][^ea-86][^ec-58]. TigerGraph's mTLS arrives with 4.3.0, still at RC [^eb-44][^eb-30]. Client mTLS is absent or undocumented for Memgraph, NebulaGraph, Stardog, Neptune and Cosmos DB; ArcadeDB documents mTLS only for HA Raft, not client listeners [^ea-56][^eb-26][^ed-33][^ed-48][^ec-7].
-- **Wire performance.** Binary protocols are available from most self-hosted engines: Bolt, RESP with pipelining, GraphBinary and gRPC [^ea-30][^ea-87][^eb-58][^ec-13]. TigerGraph, GraphDB and Neptune Analytics are HTTP-only; Stardog is too, apart from its optional BI Server (MySQL wire, off by default) [^eb-43][^ec-36][^ec-38][^ed-34]. Cosmos DB is text GraphSON v2 only [^ed-37].
+  Only the managed services are TLS-only (Neptune, Cosmos DB, managed Spanner) [^ed-36][^ed-48][^sb-7]. Spanner Omni's docs make TLS 1.3 for clients and mTLS between servers mandatory ("You must configure"), and Omni supports client-certificate authentication [^sa-7][^sa-29]. Client mTLS is available in Neo4j, JanusGraph, FalkorDB (via Redis) and GraphDB (Enterprise only) [^ea-29][^eb-58][^ea-86][^ec-58]. TigerGraph's mTLS arrives with 4.3.0, still at RC [^eb-44][^eb-30]. Client mTLS is absent or undocumented for Memgraph, NebulaGraph, Stardog, Neptune and Cosmos DB; ArcadeDB documents mTLS only for HA Raft, not client listeners [^ea-56][^eb-26][^ed-33][^ed-48][^ec-7].
+- **Wire performance.** Binary protocols are available from most self-hosted engines: Bolt, RESP with pipelining, GraphBinary and gRPC [^ea-30][^ea-87][^eb-58][^ec-13]. TigerGraph, GraphDB and Neptune Analytics are HTTP-only; Stardog is too, apart from its optional BI Server (MySQL wire, off by default) [^eb-43][^ec-36][^ec-38][^ed-34]. Cosmos DB is text GraphSON v2 only [^ed-37]. Spanner uses gRPC (managed also offers REST; Omni is gRPC only) [^sb-7].
   - ehgraph's measured ~40 ms Bolt stall was a `TCP_NODELAY` bug, fixed after our runs. The post-fix figure of 0.10 ms is project-published and was not re-measured in this evaluation [^ed-17][^ed-16].
 
 **Languages, library health and algorithms**
@@ -806,6 +899,7 @@ Notes:
 | **GraphDB** | Java (JVM, JDK 21 only for GraphDB 11); closed-source engine; open Workbench (JS/TS) and RDF4J fork | JVM memory-safe; on-heap page cache/entity pool (GC-sensitive); vendor CVE page; GDB-SA-2026-001 critical auth-secret derivation fixed in 11.5.2, MCP security-context flaw fixed in 11.5.3 | Active: 11.5.3 (17 Nov 2026), monthly patch cadence; GraphDB 12 docs not yet published; graphdb-helm v12.7.3 (Nov 2026); graphdb.js last release v4.0.0 (Aug 2025) but repo active; Solr connector deprecated, RDF Priming removed | Built-in plugins: path search (shortest/all/distance/cycle), RDF Rank, Random-Indexing similarity, experimental vector Retrieval connector; no community/centrality suite; edition for these not stated (Free limited to single core / 2 queries) [^ec-41][^ec-42][^ec-43][^ec-44][^ec-45][^ec-46][^ec-47][^ec-48][^ec-49][^ec-50][^ec-51][^ec-52][^ec-53][^ec-54][^ec-55][^ec-56][^ec-57][^ec-58][^ec-59][^ec-60][^ec-61][^ec-62][^ec-63][^ec-64][^ec-65] |
 | **Amazon Neptune (Database and Analytics)** | Not publicly disclosed (closed-source managed service) | Not publicly inspectable; AWS-patched, forced upgrades at engine EOL | Active: engine 1.5.0.1 (2026-11-12), TinkerPop 3.8 clients; neptune-gremlin-client v5.0.0 (2026-12-08), graph-explorer v3.3.2 (2026-11-10); gremlin-java-sigv4 archived/deprecated; JDBC driver stale since 2024-03 | Analytics: 25+ built-in (pathfinding, centrality, similarity, community, HNSW vector) as openCypher procedures; Database: none built in, Neptune ML (GNN, KG embeddings); managed only, no OSS/EE split [^ed-18][^ed-19][^ed-20][^ed-21][^ed-22][^ed-23][^ed-24][^ed-25][^ed-26][^ed-27][^ed-28][^ed-29][^ed-30][^ed-31][^ed-32][^ed-33][^ed-34][^ed-35][^ed-36] |
 | **Azure Cosmos DB for Apache Gremlin** | Not publicly disclosed (closed-source managed service) | Not publicly inspectable; Microsoft-patched, no user-visible engine versions | Service live, Gremlin surface frozen: drivers pinned to TinkerPop 3.4.13 (2022-01) vs 3.8.3 (2026-11); docs steer to Fabric Graph/NoSQL; gremcos, graph bulk-executor sample and Spark 2.4 connector archived | None built in; 'computer methods' via Spark connector; Fabric Graph (GQL) for analytics; no OSS/EE split [^ed-20][^ed-37][^ed-38][^ed-39][^ed-40][^ed-41][^ed-42][^ed-43][^ed-44][^ed-45][^ed-46][^ed-47][^ed-48] |
+| **Google Cloud Spanner Graph (managed and Spanner Omni)** | Not publicly disclosed (closed source). Managed and Omni "share the same distributed database engine"; Paxos replication; TrueTime from hardware clocks when managed, software-defined on Omni [^sb-7][^sb-3] | Not publicly inspectable. Managed: Google-patched, updates without downtime [^sb-7]. Omni: operator-patched; LTS 2026.r4-lts gets security fixes for up to one year [^sa-2] | Active: Omni GA 2026-09-30, 2026.r5 (2026-10-29), patches 2026.r4-lts.3 (2026-11-20) and 2026.r5.2 (2026-11-22) [^sb-11]. Clients: Python 3.72.3 (2026-12-10), Go 1.96.2 (2026-11-22), PGAdapter 0.57.1 (2026-12-11), spanner-graph-notebook 1.1.12 (2026-11-30); java-spanner, python-spanner and nodejs-spanner archived; Java and Python moved to monorepos, Node location not verified [^sb-13] | Managed: Spanner Graph algorithms, **Preview**, Enterprise editions, `CALL` in GQL (e.g. WeaklyConnectedComponents), billed as Data Boost SPUs [^sb-4]. Paths: quantified patterns, WALK/ACYCLIC/TRAIL modes, `ANY SHORTEST` [^sb-10]. Vector (KNN/ANN) and full-text search in graph queries, managed and Omni [^sb-8]. Omni: no scale-up graph algorithms [^sb-7] |
 
 **Extensibility and client protocols**
 
@@ -823,8 +917,19 @@ Notes:
 | **GraphDB** | Java Plugin API, JavaScript SPARQL functions, connectors (Lucene/ChatGPT all editions; Elasticsearch/OpenSearch/Kafka EE); no pluggable storage or auth SPI documented | Java plugins loaded via service discovery into server (in-process, no sandbox documented); JS functions JVM-hosted, no sandbox documented | RDF4J REST / SPARQL 1.1 over HTTP; GraphQL over HTTP; JDBC (Calcite) over HTTP, read-only; MCP streamable HTTP; cluster Raft RPC/gRPC (7300) | Adequate when configured: >=11.5.2 with explicit graphdb.auth.token.secret, HTTPS on, security on, MCP anonymous access off; plaintext by default; X.509/mTLS Enterprise-only | HTTP only for clients with streamed SPARQL results; Free concurrency cap dominates; not measured (licence) |
 | **Amazon Neptune (Database and Analytics)** | None: no UDFs/procedures, no Gremlin lambdas or Groovy; storage, index and IAM auth fixed | No user code in engine (n/a) | Gremlin WebSocket (GraphBinary/GraphSON); Gremlin HTTPS REST; openCypher Bolt (TCP); openCypher HTTPS; SPARQL 1.1 HTTPS; Analytics ExecuteQuery HTTPS (openCypher only) | TLS-only (≥1.2, 1.3 from 1.3.2.0); adequate for production when IAM DB auth (SigV4) is enabled and access is VPC-restricted; no mTLS; IAM auth optional | Binary Bolt and GraphBinary over pooled long-lived connections; HTTPS/JSON per request; Bolt max 1,000 conns, 20-min idle close; Gremlin sessions 10 min; not measured |
 | **Azure Cosmos DB for Apache Gremlin** | None for Gremlin: no lambdas, no bytecode, no stored procedures/UDFs documented; storage, indexing, auth fixed | No user code in engine (n/a) | Gremlin Server protocol over WSS :443 (GraphSON v2 JSON only) | TLS-only (min 1.2, 1.3 enabled since 2025-03-31); account-key auth inside TLS; no mTLS, no per-user identity; adequate when keys are vaulted and rotated and private endpoints are used | Text JSON (GraphSON v2), no GraphBinary/bytecode; breadth-first execution; 30-min idle close; RU-metered; not measured |
+| **Google Cloud Spanner Graph (managed and Spanner Omni)** | Graphs defined over existing tables with `CREATE PROPERTY GRAPH`, no data migration; SQL views can back nodes and edges [^sb-9][^sb-8]. No pluggable storage, index or auth documented. ML functions and `MODEL` DDL are managed only [^sa-7] | No in-engine user code documented | GQL ("an extension of GoogleSQL that implements the ISO GQL standard") with SQL interoperability; openCypher not supported (mapping reference only) [^sb-8]. Graph is **GoogleSQL only, not the PostgreSQL dialect** [^sb-2]. Managed: gRPC and REST; Omni: gRPC only [^sb-7]. Client libraries in many languages (Omni: Java, Go, Python) [^sb-13][^sb-7]. PGAdapter (PostgreSQL wire) exists but not for graph [^sb-14]. LangChain graph store and Graph QA [^sb-12] | Managed: TLS enforced by Google, IAM auth [^sb-7]. Omni: TLS 1.3 client-server and mTLS server-server, password (OPAQUE) or client-certificate auth; TLS/mTLS in the Developer edition since 2026.r4-lts [^sb-7][^sb-11] | Binary gRPC; multiplexed sessions on by default, multiple gRPC channels with dynamic pooling [^sb-15]; not measured |
 
-Full per-product detail, with sources, is in Section 4.2. All facts were checked against primary sources on 2026-12-11; closed-source internals are marked "not publicly inspectable".
+Full per-product detail, with sources, is in Section 4.2. All facts were checked against primary sources on 2026-12-11; closed-source internals are marked "not publicly inspectable". Spanner Graph rows were checked against primary sources on 2026-12-11.
+
+#### Sources for 1.8
+
+Footnotes for the other products in Section 1.8 are defined with Section 4.2. Spanner Graph sources first used here:
+
+[^sb-9]: Spanner Graph overview — https://docs.cloud.google.com/spanner/docs/graph/overview — accessed 2026-12-11
+[^sb-10]: Work with paths (Spanner Graph) — https://docs.cloud.google.com/spanner/docs/graph/work-with-paths — accessed 2026-12-11
+[^sb-12]: Build LLM-powered applications using LangChain (Spanner) — https://docs.cloud.google.com/spanner/docs/langchain — accessed 2026-12-11
+[^sb-14]: PGAdapter overview — https://docs.cloud.google.com/spanner/docs/pgadapter — accessed 2026-12-11
+[^sb-15]: Sessions (Spanner) — https://docs.cloud.google.com/spanner/docs/sessions — accessed 2026-12-11
 
 ### 1.9 Overall findings, recommendations and headline measured results
 
@@ -835,6 +940,7 @@ Full per-product detail, with sources, is in Section 4.2. All facts were checked
 - **RDF/semantic stores:** Stardog and GraphDB.
 - **A graph layer on a distributed key-value store:** JanusGraph.
 - **Cloud-managed services:** Amazon Neptune and Azure Cosmos DB for Apache Gremlin.
+- **A graph layer on a distributed relational database, managed or self-managed:** Google Cloud Spanner Graph. It is managed on Google Cloud, and Spanner Omni runs the same engine on-premises, on AWS, on Azure or on Google Cloud [^sb-7][^sb-6][^sb-11].
 - **A purpose-built single-node topology store:** ehgraph.
 
 The right choice depends on four things:
@@ -852,6 +958,7 @@ The right choice depends on four things:
    - clustering and HA: Neo4j [48], TigerGraph [3], Memgraph automatic failover [75], GraphDB [130], Stardog [113];
    - fine-grained RBAC and SSO/LDAP: Neo4j [57], Memgraph [75], NebulaGraph [38], TigerGraph [3], GraphDB [130];
    - online backup: Neo4j [53], TigerGraph [12], Stardog [113].
+   - graph at all: managed Spanner Graph needs the Enterprise or Enterprise Plus edition, and multi-region DR needs Enterprise Plus [^sb-2][^sb-1]. Spanner Omni needs a Commercial licence for production [^sa-5].
 
    Notable exceptions are ArcadeDB, whose Raft-based HA is free under Apache 2.0 with no separate enterprise edition [157][164], and JanusGraph, which is Apache 2.0 throughout [149].
 
@@ -863,7 +970,9 @@ The right choice depends on four things:
    | Deep-link analytics on very large graphs | TigerGraph, with NebulaGraph Enterprise as an alternative |
    | Semantic and knowledge graphs (RDF, reasoning) | GraphDB, Stardog |
    | AWS-native, low-operations | Amazon Neptune (Database and Analytics) |
-   | GraphRAG / AI | Neo4j, FalkorDB, Memgraph, Neptune Analytics |
+   | Google Cloud-native, low-operations, horizontal write scale-out | Spanner Graph (managed, Enterprise / Enterprise Plus) |
+   | One engine across on-premises, AWS, Azure and Google Cloud (vendor-supported) | Spanner Omni (Commercial), Neo4j Enterprise |
+   | GraphRAG / AI | Neo4j, FalkorDB, Memgraph, Neptune Analytics, Spanner Graph (LangChain graph store, vector and full-text search [^sb-12][^sb-8]) |
    | Fully open source with HA | ArcadeDB, JanusGraph |
 
 4. **Do not start new projects on Azure Cosmos DB for Apache Gremlin without explicit vendor confirmation of its roadmap.** Microsoft's Gremlin documentation now opens with a banner steering readers to Cosmos DB for NoSQL for high-scale workloads, and to Graph in Microsoft Fabric for OLAP graphs and for migrating existing Gremlin applications [168]. The service also has notable functional limits:
@@ -884,11 +993,16 @@ The right choice depends on four things:
    - in the measured build, its Bolt path added about 40 ms per request because TCP_NODELAY was not set (noetl/ehgraph#33 [235]). PR #35 fixed this on `main` on 2026-12-10, after our runs; the project reports Bolt point-read p50 falling from about 41 ms to 0.10 ms. That figure is project-published and was not re-measured in this evaluation, and no release contains the fix yet [^ed-16][^ed-17][^ed-8];
    - single Cypher writes are much slower than the `graph.upsert` tool endpoint; PR #35 does not address this [^ed-16].
 
+8. **Treat Spanner Graph as the leading desk-scored option, and prove it before committing.** It ranks first in the weighted scoring (78) and stays first under both sensitivity weightings (1.2). That lead comes from documented HA/DR (99.99% regional, up to 99.999% on Enterprise Plus) and automatic write scale-out, not from measurement [^sb-1][^sa-33]. Three caveats come with it:
+   - **Hosting.** Managed Spanner runs only on Google Cloud. Spanner Omni covers other clouds and on-premises, but has no SLA, no built-in encryption at rest, fewer graph features (no scale-up graph algorithms) and Commercial pricing by quote [^sa-7][^sa-5].
+   - **Graph maturity.** Graph algorithms are Preview [^sb-4], graph is GoogleSQL-only [^sb-2], openCypher is not supported [^sb-8], and how fine-grained access control applies to property graphs is not documented [^sa-18].
+   - **Benchmark terms.** The account holder must run managed-Spanner benchmarks itself, and publishing them grants Google a reciprocal benchmarking right [^sa-10].
+
 #### Headline measured results
 
 **Measured set:** ehgraph (HTTP tools/Cypher endpoint, with Bolt reported separately), Neo4j Community, Memgraph (MAGE), FalkorDB, ArcadeDB, NebulaGraph and JanusGraph. All ran single-node in containers on amd64 and arm64 hosts (Section 2.3).
 
-- **Not measured:** TigerGraph, GraphDB and Stardog, for licence reasons (Section 2.4); Cosmos DB and Neptune, which are managed-only.
+- **Not measured:** TigerGraph, GraphDB and Stardog, for licence reasons (Section 2.4); Cosmos DB and Neptune, which are managed-only; and Spanner Graph (managed and Spanner Omni), added in revision 5 as desk research only.
 - **Durability defaults differ.** ehgraph, Neo4j and JanusGraph (BerkeleyDB JE default SYNC) make each commit durable before acknowledging it; Memgraph, FalkorDB, NebulaGraph and ArcadeDB do not sync every write to disk by default. Write-latency results are therefore not like-for-like (see the callout in Section 3.3).
 - **TigerGraph's audited LDBC figures** appear only in Section 5.1.1. They are not part of these charts and tables, and they are not comparable with them.
 
@@ -942,6 +1056,102 @@ At the smaller S dataset (10,009 nodes, 99,954 edges), same layout (amd64 / arm6
 
 ![amd64, size M: read latency per workload, p50 bar and p99 tick, log scale](images/graph-db-eval/amd64-M-read_latency.png)
 
+### 1.10 Final conclusion and architecture recommendation
+
+**Target workload.** An operational graph of network topology, devices, events, dependencies and issues. It serves low-latency blast-radius and root-cause traversals, ingests events continuously, needs in-region HA and cross-region DR, and must meet post-quantum (PQC) requirements on the wire. This is the 1.2 baseline (P1, P2, S1, R1, R2, SEC1, SEC2) with PQC added as a security requirement.
+
+**Conclusion.** No shortlisted database provides DB-native PQC, HA, horizontal write scale-out and hosting freedom all at once. The recommended architecture therefore has three parts:
+
+- a managed, HA graph serving layer, chosen by hosting gate;
+- a separate system of record that feeds it through CDC or events;
+- PQC enforced at a TLS-terminating boundary wherever the database lacks it.
+
+On scores, managed Spanner Graph leads (78), followed by Neptune (72) and Neo4j Enterprise / Aura (71) (1.2). Treat those three as one tier and let the hosting and PQC constraints decide between them.
+
+#### Shortlist comparison
+
+| Option | Hosting | PQC readiness (on the wire) | HA / DR | Scaling | Illustrative 3-yr TCO, R1 / R2 (1.7) | Score (1.2) | Main risk |
+|---|---|---|---|---|---|---:|---|
+| **Spanner Graph, managed** (Enterprise / Enterprise Plus) | Google Cloud only [^sb-2] | Google states PQC (hybrid X25519MLKEM768) for traffic into `*.googleapis.com`, which includes the Spanner endpoint; start date not documented; no Spanner-specific statement [^sa-26] | 99.99% regional (3 zones); Enterprise Plus dual-region (zero RPO) or multi-region, up to 99.999% [^sa-35][^sb-1]; PITR up to 7 days [^sa-40] | Automatic load-based splits, horizontal write scale-out [^sa-33]; autoscaler [^sa-38] | $161k / $476k (Enterprise regional); $301k / $957k (Enterprise Plus nam3); node counts assumed (A12) | 78 | Not measured; graph algorithms Preview [^sb-4]; FGAC on graphs not documented [^sa-18]; GoogleSQL-only graph, no openCypher [^sb-2][^sb-8] |
+| **Spanner Omni** (Commercial) | On-premises, AWS, Azure, Google Cloud [^sb-6][^sb-11]; x86-64 Linux servers only [^sa-4] | TLS 1.3 (clients) and mTLS (servers) mandatory; PQC not documented, so a PQC proxy is needed [^sa-7] | **No SLA** [^sa-7]; multi-zone and multi-cluster topologies [^sa-1]; PITR up to 30 days [^sa-7] | Same engine as managed [^sb-7]; no geo-partitioning or scale-up graph algorithms [^sa-7] | By quote + infra + $300k / $600k staffing | 55 (indicative) | GA only since 2026-09-30 [^sa-2]; no built-in encryption at rest [^sa-7]; licence terms not public [^sa-5] |
+| **Amazon Neptune** | AWS only [^ops22] | **None documented**; TLS page lists classical suites only [^sec66][^vg3-3]. Needs a PQC proxy in the VPC | 99.99% Multi-AZ SLA [^vg6-18]; PITR 1–35 days [^vg5-6] | Single writer; up to 15 read replicas; 128 TiB [^ops22][^ops21] | $273k / $1.02M (Standard) [^tco3] | 72 | Single-writer ceiling for event ingest; AWS lock-in |
+| **Neo4j Enterprise / Aura** | EE anywhere; Aura on AWS, Azure, Google Cloud [^ops10] | **EE: DB-native hybrid X25519MLKEM768 on Bolt** since 2026.05 (OpenSSL ≥ 3.5); HTTP not yet [^sec7][^sec8][^sec6]. Aura: none documented (TLS 1.2/1.3) [^vg2-8] | EE clustering [^ops4]; Aura Business Critical 99.95% [^tco6] | No native write sharding [^ops5]; property sharding needs an Infinigraph subscription [^vg4-13] | EE: by quote + $388k / $965k; Aura BC: $1.41M / $5.50M [^tco5] | 71 | Cost; EE by quote; Community is GPL-3.0 without RBAC [^lic2][^sec2] |
+| **ArcadeDB** (only if Apache-2.0 with HA is a hard gate) | Self-managed anywhere; AWS Marketplace AMIs [^vg5-47] | None documented [^vg2-15]; SSL off by default [^sec49]. Needs a PQC proxy | Free Raft HA, majority write quorum [^vg4-27] | Full copy per node, no sharding [^vg4-27] | $388k / $965k self-managed; $453k / $1.03M with Gold support [^tco13] | 62 | 65 advisories in Apr–Dec 2026, use ≥ 26.12.1 [^ec-4][^ec-5]; smaller ecosystem |
+
+#### Decision table
+
+| If your constraint is… | Choose | Why |
+|---|---|---|
+| The platform is Google Cloud | **Managed Spanner Graph**: Enterprise for single-region, Enterprise Plus for multi-region DR | Top score, write scale-out, PQC at Google's API front end [^sa-33][^sa-26][^sb-1] |
+| The platform is AWS and low operations matter most | **Amazon Neptune**, with a PQC-terminating proxy in the VPC | 99.99% managed HA [^vg6-18]; no native PQC [^sec66] |
+| The platform is AWS, but event ingest will outgrow one writer | **Spanner Omni on EKS** (Commercial), if self-managing without an SLA is acceptable; otherwise Neptune plus write batching through the CDC layer | Omni supports EKS/EC2 and splits writes automatically [^sb-6][^sa-33]; Neptune has a single writer [^ops22] |
+| On-premises, or several clouds, with one vendor-supported engine | **Neo4j Enterprise** if DB-native PQC is required now; **Spanner Omni** if write scale-out and strong consistency matter more | Neo4j Bolt PQC [^sec7]; Omni deploys anywhere, same engine as managed [^sb-6][^sb-7] |
+| PQC must terminate inside the database, not at a proxy | **Neo4j Enterprise ≥ 2026.05**, Bolt only, HTTP disabled | Only shortlisted engine with documented DB-native PQC [^sec7][^sec6] |
+| Apache-2.0 with free HA is a hard gate | **ArcadeDB ≥ 26.12.1**, TLS on, behind a PQC proxy | Apache-2.0, Raft HA with no paid tier [^lic38][^vg4-27][^ec-5] |
+| Lowest published-price managed option that passes F1 (transactions) | **Managed Spanner Enterprise regional**, after PoC sizing | $161k R1 / $476k R2, under assumption A12 (1.7) |
+| An embedded or local control-plane topology store inside a platform | **ehgraph** behind a TLS/mTLS (PQC-capable) proxy | Single node, no native TLS [^ops42][^sec99] |
+
+**ehgraph positioning.** ehgraph fits as an embedded or local control-plane topology store, for example cluster or network topology inside a platform component. Its design point is about 10^6 elements held in memory [^ops43]. It has no replica, election or sharding [^ops42] and no native TLS [^sec99]. Use it only on loopback or behind a TLS/mTLS proxy, and feed it from the same CDC/event projection as the primary graph. It is not a primary enterprise HA store, and it fails R1/S1 in the 1.2 scoring.
+
+#### Core architecture principles
+
+1. **Separate the system of record from the graph serving layer.**
+   - Keep inventory, CMDB and event systems authoritative. Project them into the graph through CDC or events, so the graph can be rebuilt and replaced ([^req1] §7.1).
+   - Spanner exposes change streams as a governed object for onward projection [^sa-18].
+   - This keeps the choice of graph engine reversible, which matters while Spanner Graph algorithms are Preview [^sb-4] and Omni is new [^sa-2].
+2. **Enforce PQC at the transport boundary where the database does not.**
+   - Terminate client connections on a PQC-capable TLS proxy or service mesh. OpenSSL 3.5 offers X25519MLKEM768 by default [^sec95], Go 1.24 enables it by default [^sec94], and JDK 27 delivers it for TLS 1.3 [^sec93].
+   - On Google Cloud, Cloud Load Balancing has had PQ key exchange on by default since October 2026 [^sa-27].
+   - Keep the proxy-to-database hop on a private network with TLS or mTLS, and record that hop as classical in the PQC inventory. Neptune, Aura, ArcadeDB and Spanner Omni document no PQC key exchange [^sec66][^vg2-8][^vg2-15][^sa-7].
+3. **Turn on TLS and authentication in every environment, PoC included.** Our benchmarks ran with neither [^sec102], and most self-hosted engines start plaintext by default (1.8).
+
+#### What to avoid
+
+- **Azure Cosmos DB for Apache Gremlin.** It fails F1 (no transactions) ([^req1] §1), its drivers are pinned to TinkerPop 3.4.13 [^ed-37], and it has no data-plane RBAC for Gremlin [^vg6-22].
+- **NebulaGraph open source.** The last release was 3.8.0 (2024-05-17), and the 3.x drivers stopped in October 2024 [^eb-1][^eb-9].
+- **Copyleft or BSL community editions in enterprise production without a commercial licence.** This covers Neo4j Community (GPL-3.0, no roles) [^lic2][^sec2], FalkorDB (SSPL-1.0/AGPL-3.0) [^lic34] and Memgraph Community (BSL 1.1) [^lic9]. Note also that the Neo4j EE addendum bars running GPL/AGPL versions during the term plus 36 months [^lic5].
+- **Spanner Omni Developer edition in production.** It is non-production only; larger deployments stop accepting writes after 90 days, and the perpetual key has no backup or restore [^sa-5].
+- **ehgraph as the primary HA store** (see above).
+
+#### Proof-of-concept plan (4–6 weeks, TLS and authentication on)
+
+- **Candidates.** Pick two or three from the decision table for the chosen hosting gate:
+  - managed Spanner Graph (Enterprise; a 90-day free trial instance exists [^sb-3]);
+  - Spanner Omni on its 90-day Commercial proof-of-concept licence [^sa-5];
+  - Neptune;
+  - Neo4j Enterprise or Aura Business Critical;
+  - ArcadeDB, only if the Apache-2.0 gate applies.
+- **Datasets.**
+  - (1) A synthetic topology at R1 scale (about 50M nodes and 500M edges), shaped as sites → devices → interfaces → links, with service dependencies and events and issues attached to devices.
+  - (2) An anonymised slice of real inventory plus a replayed event stream, loaded through the CDC/event projection.
+  - (3) The S and M datasets from Section 3, for continuity.
+  - Add a 2× step towards R2 in week 5.
+- **Queries.**
+  - Device point lookup and 1-hop neighbours.
+  - Blast radius: downstream dependents at 3–6 hops.
+  - Shortest path between two devices.
+  - Root cause: open issues on upstream dependencies within a time window.
+  - Link-down topology change as one transaction.
+  - Event upserts at the target rate.
+  - WCC/PageRank where the edition provides them.
+- **Success metrics.**
+  - P1: 1-hop p99 ≤ 10 ms and 3-hop p99 ≤ 50 ms.
+  - P2: durable write p99 ≤ 20 ms.
+  - P3: sustained event ingest at ≤ 70% CPU.
+  - R1: failover drill with RTO ≤ 60 s and RPO 0.
+  - R2: point-in-time restore within RPO ≤ 15 min and RTO ≤ 4 h.
+  - PQC: hybrid key exchange (X25519MLKEM768) negotiated on every client hop, shown in handshake logs, with the classical hops listed.
+  - SEC1/SEC2 controls configured.
+  - Cost: measured node or instance counts fed back into 1.7, replacing A12.
+- **Schedule.**
+  - Week 1: environments, TLS, authentication and the PQC proxy.
+  - Week 2: loading and the CDC projection.
+  - Week 3: latency and throughput.
+  - Week 4: failover, backup and restore drills.
+  - Week 5: the scale step (Spanner nodes, Neptune instance class, Neo4j cluster).
+  - Week 6 (optional): TCO recalculation and decision.
+- **Terms.** Under Google's SST the account holder must run managed-Spanner benchmarks itself [^sa-10]. Neo4j's online trial bars publishing benchmark results [^lic6]. Keep results internal unless the terms are cleared.
+
 ---
 
 ## 2. Scope and method
@@ -973,8 +1183,11 @@ The evaluation scope included an initial shortlist ranking with two scores per p
 | 9 | Azure Cosmos DB for Apache Gremlin | 50 | 50 |
 | 10 | Amazon Neptune | 47 | 47 |
 | 11 | GraphDB (Graphwise, formerly Ontotext) | 41 | 46 |
+| — | Google Cloud Spanner Graph (managed Spanner and Spanner Omni) — added in revision 5 at the owner's request; not part of the initial shortlist ranking | — | — |
 
 We also included **ehgraph** ("Event Horizon Graph"), an open-source Rust labeled-property-graph "topology database" [209]. All facts about ehgraph come from its source repository and project wiki [209]–[219].
+
+Revision 5 added **Google Cloud Spanner Graph** (managed on Google Cloud, and self-managed as Spanner Omni) at the owner's request. It is not part of the initial shortlist ranking. With it, the report covers 13 products: 12 candidates plus ehgraph. Spanner Graph is covered by desk research only (Section 5.13).
 
 ### 2.2 Versions reviewed
 
@@ -993,6 +1206,7 @@ These were the latest versions identified during desk research (December 2026):
 | GraphDB | 11.5.3 (GraphDB 12 announced 2 December 2026; documentation not yet published) [121][122] |
 | Amazon Neptune | engine 1.5.0.1 [186] |
 | ehgraph | 0.1.0 [209] |
+| Google Cloud Spanner Graph | Spanner Omni LTS `2026.r4-lts` (GA 2026-09-30), latest LTS patch `2026.r4-lts.3` (2026-11-20); newest release `2026.r5.2` (2026-11-22) [^sa-2][^sb-11]. Managed Spanner: service as of 2026-12-11 (graph algorithms in Preview) [^sb-4] |
 
 ### 2.3 Tested versus desk-researched
 
@@ -1002,6 +1216,7 @@ These were the latest versions identified during desk research (December 2026):
 | Free edition's licence prohibits benchmarking or publishing results | TigerGraph Community, GraphDB Free | **Desk research only; not run.** See Section 2.4. For TigerGraph we report LDBC-audited results published by LDBC (Section 5.1.1); we did not measure them. |
 | Free licence is evaluation-only and registration-gated | Stardog | **Desk research only; not run.** See Section 2.4. |
 | Managed-only services | Azure Cosmos DB for Apache Gremlin, Amazon Neptune | **Desk research only.** There is no self-hostable build. AWS documents Neptune only as a "fully managed" service, with no downloadable or local version [^vg1-18]. The Cosmos DB emulator supports Gremlin only in its Windows version (`/EnableGremlinEndpoint`); the Docker (Linux or Windows) emulator does not [^vg1-19][182]. |
+| Added in revision 5 at the owner's request | Google Cloud Spanner Graph (managed Spanner and Spanner Omni) | **Desk research only; no cloud deploys and no Omni install.** Managed Spanner Graph requires a paid Enterprise or Enterprise Plus instance on Google Cloud [^sb-2]. Publishing managed results is conditional under Service Specific Terms §7 [^sa-10]. Whether that clause applies to Omni is not documented [^sa-10]. Omni Linux servers are documented on x86-64 only [^sa-4]. |
 
 **Measured versions:**
 
@@ -1054,6 +1269,7 @@ Before running anything, we read the licence that governs each free or Community
 | ArcadeDB | Apache-2.0 [166] | None found | Measured |
 | JanusGraph | Apache-2.0 (code); CC-BY-4.0 (documentation) [149] | None found | Measured |
 | ehgraph | Apache-2.0 [209] | None (standard Apache-2.0 text) | Measured |
+| Spanner Omni Developer edition (and managed Spanner) | Google Cloud Terms of Service and Service Specific Terms; Omni is "Software" under SST §3; no Omni licence page found [^sa-9][^sa-10][^sa-5] | **Conditional publication (managed).** SST §7: the account holder "may itself (but may not permit a third party to)" run benchmarks; publication requires "all necessary information to replicate the Tests" and a reciprocal right for Google to benchmark the publisher's own public products; tests "on behalf of a hyperscale public cloud provider" need prior written consent [^sa-10]. **Omni: not documented** (§7 is written for "Services"; "Software does not constitute Services") [^sa-10]. | Not run (added in revision 5; desk research only). |
 
 "None found" means the licence text contains no benchmarking or result-publication clause. It is not legal advice. Commercial agreements and cloud terms of service were not reviewed, except the Memgraph Enterprise licence noted above.
 
@@ -1070,7 +1286,6 @@ The following graph products were **not evaluated** (no desk research, no measur
 | Product | What it is (per the vendor/project page) | Status |
 |---|---|---|
 | Microsoft Fabric Graph | Graph service in Microsoft Fabric that models and analyses relationships in data kept in OneLake, queried with GQL [246] | not evaluated |
-| Google Spanner Graph | Graph capability of Spanner with an ISO GQL interface that maps existing tables to property graphs without data migration [247] | not evaluated |
 | Apache AGE | PostgreSQL extension adding graph database functionality to an existing relational database [248] | not evaluated |
 | Dgraph | Open-source, distributed, horizontally scalable graph database [249] | not evaluated |
 | Aerospike Graph | Distributed graph database built on Apache TinkerPop, queried with Gremlin [250] | not evaluated |
@@ -1538,6 +1753,7 @@ Key: **EE** = Enterprise/commercial edition, **CE** = Community/free edition, **
 | **Amazon Neptune** | Property graph (Gremlin, openCypher) and RDF (SPARQL); Analytics: openCypher, algorithms, vectors [185][188] | Managed; one writer plus up to 15 read replicas on shared storage [185] | None (storage up to 128 TiB) [190] | Multi-AZ failover; Global Database (up to 5 secondary regions) [194][191] | Commercial (consumption) [203] | Managed only | n/a |
 | **GraphDB** | RDF 1.1, SPARQL 1.1, RDF-star; reasoning; GraphQL [123][136] | Single node (Free); Raft cluster (EE) [124] | None documented (replication only) [124] | Raft leader/followers; multi-region secondary clusters (EE) [124][125] | Proprietary: Free and Enterprise [130] | SaaS on AWS and Azure marketplaces [123] | Official Helm chart [133] |
 | **ehgraph** | Labeled property graph (one label per node); openCypher subset; MCP/HTTP tools; optional Bolt [212][219] | Single process; append-only log, in-memory graph; also embeddable [211][218] | Deferred by design [216] | None today; replicas and warm standby not built [210][216] | Apache 2.0 [209] | None | Plain StatefulSet manifests, `replicas: 1`; no Helm chart [211][214] |
+| **Google Cloud Spanner Graph** | Property graph defined over relational tables (`CREATE PROPERTY GRAPH`, no data migration); ISO GQL as a GoogleSQL extension, interoperable with SQL; no openCypher, no PostgreSQL dialect; vector (KNN/ANN) and full-text search [^sb-8][^sb-9][^sb-2] | Distributed Spanner engine; Paxos replication; TrueTime external consistency. Managed and Omni share the engine; Omni uses a software-defined TrueTime [^sb-7][^sa-34] | Automatic size- and load-based splits [^sa-33]; storage scales with nodes (10 TiB per node), no single maximum database size published [^sa-37] | Managed: regional 3 replicas in 3 zones (99.99%); dual-/multi-region up to 99.999% (Enterprise Plus) [^sa-35][^sb-1]. Omni: single-zone (≥3 servers), multi-zone, multi-cluster topologies; no SLA [^sa-1][^sa-7] | Commercial. Managed: consumption, graph needs Enterprise or Enterprise Plus [^sb-2]. Omni: free Developer edition (non-production), Commercial per-vCPU subscription by quote [^sa-5] | Managed Spanner (Google Cloud only); Omni self-managed on-premises, Google Cloud, AWS, Azure [^sb-6][^sb-11] | Managed: n/a. Omni: Helm chart (StatefulSets); no operator documented [^sa-1][^sa-2] |
 
 
 ### 4.2 Engineering, extensibility and client protocols (per product)
@@ -2418,6 +2634,48 @@ Health verdict: the service runs, but the Gremlin surface is effectively frozen.
 [^ed-48]: Azure Cosmos DB, Self-serve minimum TLS version enforcement — https://learn.microsoft.com/en-us/azure/cosmos-db/self-serve-minimum-tls-enforcement — accessed 2026-12-11
 
 
+
+#### Google Cloud Spanner Graph
+
+**Language and runtime.** Closed-source engine. The implementation language and runtime are **not publicly disclosed** in the reviewed documentation [^sb-7]. Managed Spanner and Spanner Omni "share the same distributed database engine", and Omni "runs the same underlying query engine" but not every feature [^sb-7]. Replication is Paxos-based ("custom Paxos implementation") [^sb-3][^sb-6]. Managed Spanner's TrueTime uses hardware atomic clocks and GPS receivers; Omni uses a software-defined TrueTime API [^sb-7]. GC, heap and warm-up trade-offs cannot be assessed. Sizing is in nodes or processing units on managed Spanner (1 node = 1,000 PU) [^sa-36] and in vCPUs on Omni, with "4 GB of RAM for every vCPU" and 500 GB of storage per vCPU [^sa-4]. Security patching: Google patches managed Spanner without downtime [^sb-7]. On Omni the operator patches. LTS release `2026.r4-lts` gets security fixes "for up to one year" [^sa-2]. Omni Linux servers are documented on x86-64 only; Linux arm64 server builds are not documented [^sa-4].
+
+**Library and feature health.**
+
+| Component | Latest | Date | Status |
+|---|---|---|---|
+| Spanner Omni | `2026.r5.2`; LTS line `2026.r4-lts.3` | 2026-11-22; 2026-11-20 | GA since 2026-09-30; Azure added 2026-12-02 [^sb-11] |
+| Spanner Graph algorithms (managed) | — | — | **Preview** (Pre-GA terms); not available on Omni [^sb-4][^sa-7] |
+| Python client (`google-cloud-spanner`) | v3.72.3 | 2026-12-10 | Active; moved to the google-cloud-python monorepo, old repo archived [^sb-13] |
+| Go client (`spanner`) | v1.96.2 | 2026-11-22 | Active [^sb-13] |
+| Java client and JDBC | monorepo google-cloud-java v1.99.0 (Spanner artifact version not checked) | 2026-12-11 | Active in the monorepo; java-spanner and java-spanner-jdbc repos archived [^sb-13] |
+| Node.js client | v8.6.0 (last standalone) | 2026-01-29 | Standalone repo archived; current location not verified [^sb-13] |
+| C# / Ruby / PHP / C++ clients | 5.13.0-beta16 / v2.37.4 / v2.12.1 / v3.14.2 | 2026-12-07 / 12-08 / 12-03 / 11-24 | Active [^sb-13] |
+| PGAdapter (PostgreSQL wire proxy) | v0.57.1 | 2026-12-11 | Active; PostgreSQL dialect only, so not usable for graph [^sb-13][^sb-2] |
+| `langchain-google-spanner-python` | v0.10.0 | 2026-07-21 | Active [^sb-13] |
+| `spanner-graph-notebook` | v1.1.12 | 2026-11-30 | Active; supports Omni from 1.1.11 [^sb-13][^sb-17] |
+
+Official client repositories checked carry Apache-2.0 licences [^sa-11][^sa-12][^sa-13][^sa-14][^sa-15]. Omni supports only the Java, Go and Python clients [^sa-7].
+
+**Algorithms.** Split by deployment.
+- **Managed:** "Spanner Graph algorithms" are in **Preview**, Enterprise or Enterprise Plus only. They run as `CALL <Algorithm>(...)` in GQL (example: WeaklyConnectedComponents), write output to Cloud Storage or back to Spanner, and run on Data Boost compute billed in serverless processing units [^sb-4]. Categories: "centrality, clustering, similarity, and path finding" [^sa-31]. Google claims they "scale up to tens of billions of edges with runtimes from minutes to tens of minutes" (**vendor-published**) [^sb-4]. They need `spanner.databases.runGraphAlgorithms` (role `roles/spanner.graphIntelligenceUser`) [^sb-4]. The algorithm catalogue page was not read.
+- **In-query path features (managed and Omni):** quantified path patterns (e.g. `->{1,4}`, maximum traversal depth 100), path modes WALK, ACYCLIC and TRAIL, and `ANY SHORTEST` [^sb-10][^sa-37].
+- **Omni:** "Scale-up graph algorithms" are not supported [^sa-7].
+- Vector search (KNN/ANN) and full-text `SEARCH()` work with graph queries on both [^sb-8]. "High-scale ANN" is listed as excluded on Omni [^sa-7], but the Omni GA release note says Omni supports ANN for "up to 1 billion vectors" using workers in the Commercial edition [^sb-11]. The documentation is inconsistent.
+
+**Extensibility.** Graphs are a schema layer over existing tables and SQL views (`CREATE PROPERTY GRAPH`) [^sb-9][^sb-8]. Schemaless designs use JSON property columns [^sb-8]. Managed Spanner adds `MODEL` DDL and ML/AI functions, which are not available on Omni [^sa-7]. No user-defined procedure or server-side plugin mechanism was documented in the pages reviewed. Storage, indexing and auth are fixed by the service on managed Spanner (IAM) and by Omni's internal role system, which does not support custom roles [^sa-29]. Security implication: no documented in-engine user code, so there is no sandbox to escape. Custom logic runs client-side or in other services.
+
+**Client protocols.**
+
+| Protocol | Deployment | Encoding | Notes |
+|---|---|---|---|
+| gRPC API | Managed and Omni | Protocol Buffers over HTTP/2 | Only API on Omni [^sa-7][^sb-7] |
+| REST API | Managed only | JSON over HTTPS | Not on Omni [^sa-7] |
+| PostgreSQL wire via PGAdapter | Managed and Omni | PostgreSQL protocol | PostgreSQL-dialect databases only; "Spanner Graph isn't available in the PostgreSQL dialect" [^sb-14][^sb-2] |
+
+- **Security (managed).** Google "automatically manages and enforces TLS", with IAM authentication [^sb-7]. A Google Cloud blog post says hybrid post-quantum key exchange protects traffic to `*.googleapis.com`; the start date is not documented [^sa-26]. Spanner-specific mTLS and workload-identity documentation was not reviewed [^sa-20]. Verdict: **adequate for production with IAM and fine-grained access control**. How FGAC applies to property graphs is not documented (§5.13).
+- **Security (Omni).** "You must configure TLS 1.3 for client-server connections and mutual TLS (mTLS) for server-server connections" [^sa-7]. Auth is by password (OPAQUE protocol, requires TLS) or by client certificates signed by the deployment CA. Access tokens expire after 60 minutes [^sa-29]. Every deployment ships with an `admin`/`admin` user that must be changed immediately [^sa-29]. The Spanner Graph notebook documents plain-text as well as TLS and mTLS connections to Omni [^sb-17]. Verdict: **adequate only once TLS is configured and the default credential replaced.**
+- **Performance.** gRPC with binary Protocol Buffers. Managed client libraries use multiplexed sessions by default (Java ≥6.98.0, Node ≥8.3.0) and multiple gRPC channels (Java default 4) with dynamic channel pooling [^sb-15]. Not measured in our harness (desk research).
+
 ---
 
 ## 5. Per-database profiles
@@ -3193,6 +3451,64 @@ Two performance defects affect Bolt-based or Cypher-write-heavy use. The Bolt la
 
 Write comparisons other than with Neo4j involve different durability defaults (Section 3.3).
 
+### 5.13 Google Cloud Spanner Graph (managed and Spanner Omni)
+
+*Desk research only; not deployed or benchmarked. Added in revision 5. "Managed" means Spanner on Google Cloud; "Omni" means Spanner Omni, the self-managed version of the same engine [^sb-7].*
+
+- **Data model & query languages.**
+  - Property graph defined over existing tables (and SQL views) with `CREATE PROPERTY GRAPH` DDL, without data migration [^sb-9][^sb-8]. Schemaless designs use generic tables with JSON property columns [^sb-8].
+  - Query language: GQL, "an extension of GoogleSQL that implements the ISO GQL standard", with "Full interoperability between GQL and SQL" [^sb-8][^sa-31]. The schema overview says Spanner Graph "uses SQL/PGQ (Property Graph Queries)" [^sa-32]; `GRAPH_TABLE` support was not checked.
+  - Paths: quantified path patterns, path modes WALK, ACYCLIC and TRAIL, `ANY SHORTEST` [^sb-10].
+  - openCypher is not supported; Google publishes a mapping reference "for openCypher users" [^sb-8].
+  - "Spanner Graph isn't available in the PostgreSQL dialect" [^sb-2].
+  - Vector search (KNN/ANN) and full-text `SEARCH()` combine with graph queries on both managed and Omni [^sb-8].
+  - The graph documentation "appl[ies] to Spanner Omni in the same way" [^sb-8].
+- **Architecture.**
+  - Distributed engine with Paxos replication [^sb-3][^sb-6]. TrueTime provides external consistency under serializable isolation; commit wait "typically takes a few milliseconds" [^sa-34].
+  - Managed TrueTime uses atomic clocks and GPS receivers. Omni uses a software-defined TrueTime API [^sb-7].
+  - **Omni deployment targets:** on-premises (RHEL 9, Ubuntu 22, x86-64), Google Cloud (GKE, Compute Engine), AWS (EKS, EC2), Azure (AKS, VMs; added 2026-12-02), and macOS on Apple Silicon for development only [^sb-6][^sb-11][^sa-4]. Packaging: VMs, Linux containers, Kubernetes via Helm chart; no operator is documented [^sa-1].
+  - Omni topologies: single server (development, downtime on upgrade), single-zone (≥3 servers), multi-zone (≥3 zones, 3 servers per zone recommended), multi-cluster [^sa-1].
+- **Scaling.**
+  - Managed: automatic splitting by size and load [^sa-33]. Capacity in nodes or processing units (minimum 100 PU; 1 node = 1,000 PU). Storage is 10 TiB per node; no single maximum database size is published [^sa-36][^sa-37].
+  - Managed autoscaler (Enterprise or Enterprise Plus): maximum up to 10× the minimum, CPU target 10–90% [^sa-38].
+  - Graph limits: 250 property graphs per database, 100 joins per graph query, quantified path depth 100 [^sa-37].
+  - Omni: sized per vCPU (4 GB RAM and 500 GB storage per vCPU; local disks not supported) [^sa-4]. Geo-partitioning and tiered storage are not available on Omni [^sa-7].
+- **R/W performance (desk only; not benchmarked here).**
+  - No Spanner Graph traversal or write benchmark was found in the sources reviewed, and we ran none.
+  - Graph algorithms (managed, Preview): "scale up to tens of billions of edges with runtimes from minutes to tens of minutes" [^sb-4]. **Vendor-published.**
+  - Commit wait "typically takes a few milliseconds" [^sa-34]. **Vendor-published.**
+- **Reliability, HA & SLA.**
+  - Managed regional: 3 read-write replicas in 3 zones, 99.99% [^sa-35].
+  - Managed dual-region (Enterprise Plus): 6 replicas, 99.999%, zero RPO, in six named geographies [^sa-35]. Multi-region (Enterprise Plus): "Up to 99.999% availability SLA" [^sa-35][^sb-1]. The SLA page itself could not be read, so credit tiers were not verified.
+  - Managed backups: retention up to 1 year, incremental backups (Enterprise and Enterprise Plus), cross-region and cross-project copies [^sa-39]. PITR up to 7 days [^sa-40].
+  - Omni: "Spanner Omni doesn't have an SLA. Availability depends on your infrastructure and configuration" [^sa-7]. PITR up to 30 days; no incremental backups [^sa-7]. Backups go to external storage including Azure Blob; other targets were not verified [^sb-11].
+- **Security.**
+  - **Managed:** IAM at project, instance and database level, with separate backup IAM policies [^sa-16]. Fine-grained access control combines IAM with SQL roles (up to 100 roles per database) [^sa-17]. **The FGAC privilege matrix has no property-graph entry, and how graph queries interact with FGAC is not documented** [^sa-18].
+  - Encryption at rest by default; CMEK via Cloud KMS, including Cloud EKM, chosen at database creation [^sa-19]. TLS managed and enforced by Google [^sb-7].
+  - Audit logs: Admin Activity and Data Access (`ExecuteSql`, `Read`, `Commit`) [^sa-21]. VPC Service Controls listed as supported (from a summarised page) [^sa-22].
+  - Compliance: on the HIPAA-covered services list [^sa-24]. ISO/SOC/PCI rows for Spanner and FedRAMP status were not extracted [^sa-25].
+  - Post-quantum: hybrid `X25519MLKEM768` key exchange on `*.googleapis.com` per a Google Cloud blog post; no start date and no Spanner-specific statement [^sa-26].
+  - **Omni:** TLS 1.3 client-server and mTLS server-server must be configured; included in the Developer edition [^sa-7][^sa-2]. Password (OPAQUE) or client-certificate auth [^sa-29]. Internal IAM-like roles, separate from Google Cloud IAM, with no custom roles [^sa-29]. Default `admin`/`admin` user [^sa-29]. "Built-in encryption at rest isn't provided"; disk or filesystem encryption is needed [^sa-7].
+- **Operations.**
+  - Managed: "Google Cloud fully manages the service… deployment, patching, backups, and maintenance", with updates applied without downtime [^sb-7]. Cloud Monitoring, including a Spanner Graph feature-usage metric [^sb-1]. Edition changes take "approximately 10 minutes" with no downtime; downgrading from Enterprise requires deleting all property graph schemas [^sb-1].
+  - Omni: the operator installs, patches, backs up and maintains. Upgrades are manual, with no downtime for scale-out deployments [^sb-7][^sb-6]. `2026.r3-beta` was a mandatory upgrade step [^sa-2]; `2026.r4-lts.3` changed trace export to TLS only (breaking) [^sb-11]. OpenTelemetry traces, metrics and health-check endpoints; a Prometheus format was not verified [^sb-11]. Commercial licences require a monthly usage report "by the 5th of the following month" [^sa-6].
+  - Omni release history: Preview 2026-04-22, GA 2026-09-30 with LTS `2026.r4-lts`; no formal release cadence documented [^sa-2].
+- **Licensing & cost.**
+  - **Managed:** Spanner Graph requires Enterprise or Enterprise Plus [^sb-2]. List prices per node-hour, all replicas included (us-central1): Enterprise $1.23, Enterprise Plus $1.71; multi-region nam3 Enterprise Plus $2.964 [^sb-3]. Committed-use discounts: 20% (1 year), 40% (3 years) [^sb-1]. SSD storage $0.30/GiB-month regional [^sb-3]. Graph algorithms are billed separately in Data Boost serverless processing units [^sb-4].
+  - **Omni:** Developer edition at no charge for non-production. A single server with ≤4 vCPUs does not expire; larger deployments disable writes after 90 days unless a free perpetual key is installed, which removes backup and restore [^sa-5]. Commercial edition (required for production): annual per-vCPU subscription, or a 90-day quarterly proof-of-concept licence; **no price list is published** ("contact Google") [^sa-5][^sb-5]. Infrastructure is paid separately [^sb-7].
+  - Benchmark terms: Service Specific Terms §7 lets the account holder run benchmarks, and publish them only if the disclosure includes everything needed to replicate the tests and Google may benchmark the publisher's own public products in return [^sa-10]. Whether §7 applies to Omni, which the terms define as "Software" rather than "Services", is not documented; no Omni licence page was found [^sa-10][^sa-5].
+- **Ecosystem.**
+  - Spanner Studio graph visualisation; open-source Spanner Graph notebook (also for Omni); third-party gdotv, Graphistry, Kineviz GraphXR and Linkurious [^sb-16][^sb-17].
+  - GraphRAG via LangChain graph store and Graph QA [^sb-9][^sb-12].
+  - Managed: BigQuery federation, Data Boost and reverse ETL [^sb-1]. None of these, nor Gemini Enterprise Agent Platform integration or ML functions, are available on Omni [^sa-7].
+  - Clients: Java, Go, Python, C#, Ruby, PHP, C++ and Node.js on managed; Java, Go and Python only on Omni [^sb-13][^sa-7].
+- **Lock-in.** GQL is an ISO standard and graphs sit on ordinary relational tables. Lock-in comes from the GoogleSQL dialect, the Spanner client APIs (gRPC/REST, no openCypher or Bolt), IAM, and managed-only features (graph algorithms, BigQuery integration). Omni reduces hosting lock-in (four environments) but not engine or vendor lock-in, and Commercial terms are by contract [^sa-5].
+- **ehgraph vs Spanner Graph.** Spanner Graph is a horizontally scaled, strongly consistent graph layer over a distributed relational database, with a managed option on Google Cloud (up to 99.999%) and a self-managed option for on-premises, AWS and Azure. Its graph algorithms are Preview and managed-only. ehgraph is single-node, Apache-2.0, embeddable and has no HA, aimed at graphs of about 10^6 elements. Spanner Graph is relevant where graph and relational data must share one transactional store at large scale. ehgraph is relevant where a small, rebuildable topology store without a cloud or commercial dependency is preferred.
+
+[^sa-31]: Spanner Graph overview — https://docs.cloud.google.com/spanner/docs/graph/overview — accessed 2026-12-11
+[^sa-32]: Spanner Graph schema overview — https://docs.cloud.google.com/spanner/docs/graph/schema-overview — accessed 2026-12-11
+[^sb-17]: Explore graph data with the Spanner Graph notebook (Spanner Omni) — https://docs.cloud.google.com/spanner-omni/graph-notebook — accessed 2026-12-11
+
 ---
 
 ## 6. Commentary on the initial shortlist ranking
@@ -3246,6 +3562,8 @@ The ranking's methodology was not shared, and we make no assumptions about how i
    - Neptune: AWS. Cosmos DB: Azure.
 6. **Vendor and project trajectory.** Release cadence and where features land (open or closed) affect long-term risk. Compare NebulaGraph's open-source line [25] with ArcadeDB's monthly releases [153], or Cosmos DB Gremlin's steering banner [168].
 7. **Benchmark provenance.** Almost every published performance figure here is vendor-published, uses a different dataset or version, and is not comparable across vendors. Only TigerGraph's SNB BI results are audited, and they were measured on TigerGraph 3.7.0 [8][230]–[234]. Licence terms also limit independent measurement. TigerGraph Community and GraphDB Free prohibit benchmarking or publishing results, and Stardog Free is evaluation-only (Section 2.4). The products a ranking places highest are therefore not necessarily the ones that can be independently checked.
+
+Google Cloud Spanner Graph (managed Spanner and Spanner Omni) was not in the initial shortlist ranking. It was added in revision 5 at the owner's request, so it has no rank or score in §6.1 and the order above is unaffected. Section 5.13 gives its desk-research profile.
 
 ---
 
@@ -3531,6 +3849,7 @@ Two lessons for capacity planning:
 | 10 | **Vendor risk.** Tolerance for closed-core roadmaps or products the vendor is steering away from. | NebulaGraph open-source stagnation [25]; Cosmos DB Gremlin banner [168]; GraphDB 12 transition [122]. |
 | 11 | **Benchmark representativeness.** Our measured results come from single-node Community editions in rootless podman containers, each capped at 8 CPUs and 8 GiB. They ran on two specific machines with generated power-law graphs of 10k and 100k nodes, using each engine's default durability settings, which differ. TigerGraph, GraphDB and Stardog were not measured, for licence reasons. | Enterprise HA modes, durability settings, network latency between cluster members, and real data shapes can change results materially. Phase 1 must re-measure on the organisation's data. Where a licence restricts benchmarking, get the vendor's written permission or run the PoC under a commercial evaluation agreement. |
 | 12 | **ehgraph adoption.** If ehgraph is considered for topology workloads: acceptance of single-node, no-TLS, pre-1.0 status, and dependence on the project's roadmap for replicas [216]. | Suitable only behind a TLS proxy, for bounded, rebuildable topology data, with a tested restore path. |
+| 13 | **Spanner Graph maturity and terms.** Omni has been GA only since 2026-09-30, has no SLA, and its Commercial pricing and licence terms are by quote [^sa-2][^sa-7][^sa-5]. Managed graph algorithms are Preview and not on Omni [^sb-4][^sa-7]. FGAC for property graphs is not documented [^sa-18]. | Managed-versus-Omni parity, availability and cost cannot be confirmed from public documentation. Get written Commercial terms (including benchmark and publication rights) and a PoC on the organisation's data before relying on either option [^sa-10]. |
 
 ---
 
