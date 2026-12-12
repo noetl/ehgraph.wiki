@@ -4,7 +4,7 @@
 |---|---|
 | **Date** | 2026-12-14 |
 | **Prepared** | 2026-12-10 |
-| **Revised** | 2026-12-11 (revision 5: added Google Cloud Spanner Graph, managed and self-managed as Spanner Omni, as the 13th product across all sections (desk research only), and a new Section 1.10 final conclusion and architecture recommendation. Revision 4: added Sections 1.8 and 4.2 on implementation languages, library health, algorithms, extensibility and client protocols, plus corrections from that research (FalkorDB Bolt removal and Rust 6.x engine, Memgraph MAGE repository archived, ehgraph Bolt fix after our runs). Revision 3: every point previously marked "not verified" re-checked against live primary sources and replaced with a cited fact or an explicit "not publicly disclosed"; neutral wording throughout. Revision 2 added the executive-summary requirements, licensing, security, scaling, runtime, operations and TCO sections) |
+| **Revised** | 2026-12-11 (revision 5.1: added §6.2, a side-by-side table of the final weighted ranking against the initial shortlist ranking; the former §6.2 is now §6.3. Revision 5: added Google Cloud Spanner Graph, managed and self-managed as Spanner Omni, as the 13th product across all sections (desk research only), and a new Section 1.10 final conclusion and architecture recommendation. Revision 4: added Sections 1.8 and 4.2 on implementation languages, library health, algorithms, extensibility and client protocols, plus corrections from that research (FalkorDB Bolt removal and Rust 6.x engine, Memgraph MAGE repository archived, ehgraph Bolt fix after our runs). Revision 3: every point previously marked "not verified" re-checked against live primary sources and replaced with a cited fact or an explicit "not publicly disclosed"; neutral wording throughout. Revision 2 added the executive-summary requirements, licensing, security, scaling, runtime, operations and TCO sections) |
 | **Desk research** | Verified against vendor documentation and official sources as of 9–11 December 2026 |
 | **Measurements** | Single-node container benchmark on one amd64 and one arm64 host, run 2026-12-09 22:13–23:03 PST (2026-12-10 06:13–07:03 UTC) (Section 3) |
 
@@ -3513,7 +3513,7 @@ Write comparisons other than with Neo4j involve different durability defaults (S
 
 ## 6. Commentary on the initial shortlist ranking
 
-The ranking's methodology was not shared, and we make no assumptions about how its scores were derived. This section only tests the *order* against the documentary evidence gathered above, and lists factors that any single-score ranking can obscure.
+The ranking's methodology was not shared, and we make no assumptions about how its scores were derived. The full weighted scoring rubric is in §1.2, and the side-by-side final ranking is in §6.2 below. This section only tests the *order* against the documentary evidence gathered above, and lists factors that any single-score ranking can obscure.
 
 ### 6.1 Where the evidence supports or challenges the order
 
@@ -3538,7 +3538,30 @@ The ranking's methodology was not shared, and we make no assumptions about how i
 - Neptune at #10 is arguably understated for an AWS-hosted organisation. It publishes more operational guarantees (SLA, failover times, RPO/RTO) than most self-hosted products.
 - Cosmos DB Gremlin's position should be read alongside Microsoft's own steering banner.
 
-### 6.2 What a single-score ranking can miss
+### 6.2 Final weighted ranking vs. initial shortlist ranking
+
+The final score is the §1.2 weighted total (weights are a proposed baseline). The initial shortlist scores ("v2" / "now") come from §2.1; their method was not shared, so the two sets of numbers use different scales and should not be compared as values, only by order. Spanner Graph and ehgraph were not in the initial shortlist. Stardog and GraphDB are RDF/semantic stores outside the property-graph baseline and were not scored (§1.2).
+
+| Final rank | Product (scored edition) | Final score (§1.2) | Initial shortlist rank / score ("v2" / "now") | Key reason for shift or placement |
+|---|---|---:|---|---|
+| 1 | Google Cloud Spanner Graph (managed, Enterprise / Enterprise Plus; desk only) | 78 | Not in initial shortlist (added in revision 5) | Managed HA up to 99.999%, automatic write scale-out and published prices; performance capped at 2 because it was not measured (§1.2) |
+| 2 | Amazon Neptune (managed) | 72 | #10 — 47 / 47 | Rises: 99.99% Multi-AZ SLA, Global Database with stated RPO/RTO, managed operations; held back by a single writer and AWS-only hosting (§1.2, §6.1) |
+| 3 | Neo4j Enterprise / Aura | 71 | #3 — 59 / 61 | Stays near the top: measured traversal speed, best ecosystem score; TCO score low (EE by quote) (§1.2) |
+| 4 (tie) | NebulaGraph (Enterprise; OSS core) | 62 | #2 — 73 / 75 | Falls: open-source core stalled since 3.8.0, DR not evidenced, security partly low confidence (§1.2, §6.1) |
+| 4 (tie) | ArcadeDB (Apache-2.0) | 62 | #8 — 45 / 50 | Rises: Apache-2.0 with no enterprise edition, free Raft HA, fast measured shortest path; no sharding, security gaps (§1.2, §6.1) |
+| 6 | TigerGraph Enterprise (desk only) | 60 | #1 — 78 / 78 | Falls: licence and benchmark restrictions carry weight here (Lic 1), performance not measured by us (capped at 2) (§1.2) |
+| 7 | Memgraph Enterprise | 58 | #4 — 56 / 61 | Slips: BSL licence, in-memory with no sharding; strong security and measured latency (§1.2) |
+| 8 | JanusGraph (Apache-2.0) | 56 | #7 — 51 / 51 | Roughly holds: Apache-2.0 and backend-driven scale; weak default security, slowest measured shortest path, two systems to operate (§1.2) |
+| 9 | Cosmos DB for Apache Gremlin | 54 | #9 — 50 / 50 | Holds: multi-region writes, but no transactions (fails F1), account-key auth for Gremlin (§1.2, §6.1) |
+| 10 | FalkorDB (SSPL/AGPL; Cloud) | 51 | #5 — 52 / 55 | Falls: SSPL/AGPL, limited native security, single graph not sharded; best measured 1-hop latency (§1.2) |
+| 11 | ehgraph 0.1.0 | 41 | Not in initial shortlist | Apache-2.0, but single-node with no replica and no native TLS; fails the HA and scale Musts (R1/S1) (§1.2) |
+| — | Spanner Omni (self-managed) | 55 (indicative) | Not in initial shortlist (added in revision 5) | Not ranked separately: no SLA, Commercial edition by quote (§1.2) |
+| — | Stardog | Not scored | #6 — 49 / 54 | RDF/semantic store; outside the property-graph baseline (§1.2) |
+| — | GraphDB | Not scored | #11 — 41 / 46 | RDF/semantic store; outside the property-graph baseline (§1.2) |
+
+Gaps under about 5 points should be treated as ties, and hosting is a gate that comes before scores (§1.2). Section 6.3 lists factors a single-score ranking can miss.
+
+### 6.3 What a single-score ranking can miss
 
 1. **Workload fit.**
    - RDF and reasoning stores (Stardog, GraphDB) and property-graph engines solve different problems. Ranking them on one axis hides that.

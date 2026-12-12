@@ -59,6 +59,10 @@ Checked every candidate's license for benchmark / "DeWitt" clauses before runnin
 
 ## Results so far
 
+### Revision 5.1 (2026-12-11 17:52 PT): published
+
+Added **§6.2 Final weighted ranking vs. initial shortlist ranking**: side-by-side table of all 13 evaluated products (final rank, scored edition, §1.2 score, initial shortlist rank and "v2"/"now" scores from §2.1, key reason), plus unranked rows for Spanner Omni (indicative 55), Stardog and GraphDB (not scored). One-sentence pointer added at the top of Section 6. §6.1 unchanged. The former §6.2 "What a single-score ranking can miss" is now §6.3 (nothing in the report referenced it as §6.2). PDF 227 pages. Revision 5 kept in `v5-2026-12-11/`.
+
 ### Revision 5 (2026-12-11 16:45 PT): published
 
 Owner: add Google Cloud Spanner Graph, including its option to run outside Google Cloud, and a final explanation. Spanner Graph is now the 13th product (desk research only), covered in every section: licence (§1.1), weighted score (§1.2), security incl. PQC (§1.3), scaling (§1.4), runtime (§1.5), operations (§1.6), illustrative TCO (§1.7), engineering/protocols (§1.8, §4.2), matrix (§4.1), profile with "ehgraph vs Spanner Graph" (§5.13), §2 tables, §6 note and §8 risk; removed from §2.6 "Not covered". Outside-GCP option verified: **Spanner Omni** (self-managed, deploy anywhere: on-prem RHEL 9/Ubuntu 22 x86-64, AWS EKS/EC2, Azure AKS/VMs since 2026-12-02, Google Cloud; Preview 2026-04-22, GA 2026-09-30 with LTS `2026.r4-lts`; Spanner Graph supported, but scale-up graph algorithms excluded; no SLA; Commercial edition by quote). Score: managed Spanner Graph 78 (first; Neptune 72, Neo4j 71; top three are one tier as performance is capped desk-only), Omni 55 indicative. New **§1.10 Final conclusion and architecture recommendation** for an operational topology/device/event/dependency/issue graph with PQC requirements: shortlist comparison, decision table by hosting/PQC constraint, ehgraph positioning, principles (system of record separated via CDC, PQC at the transport boundary), what to avoid, PoC plan. Claude strict review: 0 P1, 4 P2 (3 in report, 1 in a working file), all fixed. PDF 225 pages. Revision 4 kept in `v4-2026-12-11/`.
@@ -120,4 +124,4 @@ Durability defaults differ: ehgraph and Neo4j sync each commit; Memgraph, Falkor
 - 2026-12-09: Managed services (Cosmos DB, Neptune) are desk research only; no cloud deploys.
 - 2026-12-09: Benchmarks run on MS-A2 (amd64) and the DGX Spark (arm64); the Mac Studio is not used for runs (disk nearly full).
 
-Last updated 2026-12-11 16:45 PT.
+Last updated 2026-12-11 17:52 PT.
