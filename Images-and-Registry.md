@@ -1,24 +1,97 @@
 # Images and Registry
 
-Last updated 2026-12-12.
+Last updated 2026-12-13.
 
 Images for the standalone server and the ops worker are published to the GitHub Container Registry under `ghcr.io/noetl`. They were built locally (not in GitHub Actions or Cloud Build) from merged `main` and pushed as a multi-arch index. Anonymous pulls succeed; the packages are public (owner rule: noetl packages must be public). This was re-checked with unauthenticated `crane` on 2026-12-05.
 
 Related: [Deployments](Deployments), [Lifecycle Playbooks](Lifecycle-Playbooks), [Open Items](Open-Items).
 
+## Quick start: pull and run
+
+The image is public: anyone can pull it without a GitHub login. It is a multi-arch index, so `docker`/`podman` picks linux/amd64 or linux/arm64 automatically.
+
+```bash
+docker pull ghcr.io/noetl/ehgraph:e53f879
+# or
+podman pull ghcr.io/noetl/ehgraph:e53f879
+```
+
+`:latest` is the same index. To pin by digest use `ghcr.io/noetl/ehgraph@sha256:33e78283cea10eea26c48a91f8aaa2baea303ed7911f00cc4ff33fa41ce95195`.
+
+Create a minimal `config.toml` (this is the config used for the smoke test of this image):
+
+```toml
+instance_id = "smoke"
+domain = "smoke"
+data_dir = "/var/lib/ehgraph"
+backup_prefix = "/tmp/ehgraph-backups/smoke"
+listen = "0.0.0.0:8080"
+role = "primary"
+
+[budgets]
+global_bytes = 268435456
+per_session_bytes = 67108864
+
+[session]
+idle_timeout_s = 300
+max_lifetime_s = 86400
+grace_s = 2
+
+[store]
+seal_max_bytes = 8388608
+seal_max_records = 1024
+seal_max_age_s = 30
+snapshot_keep = 16
+
+[auth]
+mode = "disabled"
+```
+
+`auth.mode = "disabled"` turns authentication off and is **for local testing only**. Anything reachable by others should use `mode = "bearer"` with grants (see [Operations](Operations) and [API and MCP](API-and-MCP)). `backup_prefix`, `[budgets]`, `[session]` and `[store]` are required; the server refuses to start without them. The server listens on port 8080 inside the container.
+
+Run it, mounting the config read-only at `/etc/ehgraph/config.toml` (the image's default command is already `serve --config /etc/ehgraph/config.toml`):
+
+```bash
+docker run -d --name ehgraph -p 8080:8080 \
+  -v "$PWD/config.toml:/etc/ehgraph/config.toml:ro" \
+  -v ehgraph-data:/var/lib/ehgraph \
+  ghcr.io/noetl/ehgraph:e53f879 serve --config /etc/ehgraph/config.toml
+
+curl localhost:8080/healthz
+# {"domain":"smoke","instance_id":"smoke","mode":"standalone","role":"primary","state":"serving"}
+```
+
+`podman` works the same way (`podman run ...`; on SELinux hosts add `,Z` to the config mount, e.g. `:ro,Z`). The config file mount (`-v file:/etc/ehgraph/config.toml:ro`) was verified with Podman on MS-A2 on 2026-12-13 (`/healthz` returned 200), as was mounting the containing directory at `/etc/ehgraph`.
+
+Persistence: `/var/lib/ehgraph` is the data directory (`data_dir`) and is declared as a volume in the image. Without the named volume `ehgraph-data` (or a host directory such as `-v "$PWD/data:/var/lib/ehgraph"`) the data lives only in the container's anonymous volume and is lost when the container is removed. The container runs as the non-root user `ehgraph`, so a host directory must be writable by that user.
+
+Stop and remove: `docker rm -f ehgraph` (the `ehgraph-data` volume is kept).
+
 ## ehgraph (`ghcr.io/noetl/ehgraph`)
 
-Current build: `main` at `17560ba` (merge of [#38](https://github.com/noetl/ehgraph/pull/38)), built and published 2026-12-12 (linux/amd64 on MS-A2, linux/arm64 on the Mac Studio, combined into a multi-arch index). Tags `17560ba` and `latest` are the same multi-arch index. The package is public (re-checked 2026-12-12).
+Current build: `main` at `e53f879` (merge of [#41](https://github.com/noetl/ehgraph/pull/41), which also contains [#40](https://github.com/noetl/ehgraph/pull/40)), built and published 2026-12-13 (linux/amd64 on MS-A2, linux/arm64 on the Mac Studio, combined into a multi-arch index). Tags `e53f879` and `latest` are the same multi-arch index (linux/amd64 + linux/arm64). The package is public and linked to the `noetl/ehgraph` repository; anonymous pulls of both architectures were re-checked on 2026-12-13.
 
 | Reference | Digest |
 |---|---|
-| `ghcr.io/noetl/ehgraph:17560ba` and `:latest` (index) | `sha256:0ae1df7b4cbc607ed981c747a371aea1beb29f3627fde6b2dcc9e0cfffbe9dbd` |
+| `ghcr.io/noetl/ehgraph:e53f879` and `:latest` (index) | `sha256:33e78283cea10eea26c48a91f8aaa2baea303ed7911f00cc4ff33fa41ce95195` |
+| linux/amd64 image in the index | `sha256:b264b98d7e904af3f45f7025d7d465b953297835b3fcf686d4b12dddb6ff8447` |
+| linux/arm64 image in the index | `sha256:ee7f76e32ee3f6fbf22a6e7c61c0a8785a685757ea7bcbab6bddf8c59086e334` |
+
+There are no separate `e53f879-amd64` / `e53f879-arm64` tags; the per-arch images are the children of the index.
+
+The pin used for the standalone `ehgraph-network` on kind `noetl` is the index digest: `ghcr.io/noetl/ehgraph@sha256:33e78283cea10eea26c48a91f8aaa2baea303ed7911f00cc4ff33fa41ce95195` (deployed 2026-12-13). The StatefulSet manifests in the main repo still pin the previous `17560ba` index `sha256:0ae1df7b…` (checked 2026-12-13).
+
+### Previous build / rollback target: `17560ba` (still published)
+
+Built from `main` at `17560ba` (merge of [#38](https://github.com/noetl/ehgraph/pull/38)), published 2026-12-12. It was the current build until 2026-12-13. The `17560ba` tags remain available and this index is the rollback target for the kind `noetl` deployment. The StatefulSet manifests in the main repo still pin this index (checked 2026-12-13). `latest` no longer points here.
+
+| Reference | Digest |
+|---|---|
+| `ghcr.io/noetl/ehgraph:17560ba` (index) | `sha256:0ae1df7b4cbc607ed981c747a371aea1beb29f3627fde6b2dcc9e0cfffbe9dbd` |
 | `ghcr.io/noetl/ehgraph:17560ba-amd64` | `sha256:89ef87f760d758a2635a8496742f0bf6e45fe64037ffa14b471ceb4ec9fc9001` |
 | `ghcr.io/noetl/ehgraph:17560ba-arm64` | `sha256:b778ae8ea3d0a7ab330feb246790db573456f30254123c409c6604fa8abdf615` |
 
-The pin used in the manifests is the index digest: `ghcr.io/noetl/ehgraph@sha256:0ae1df7b4cbc607ed981c747a371aea1beb29f3627fde6b2dcc9e0cfffbe9dbd`. [PR #39](https://github.com/noetl/ehgraph/pull/39) (merge `07dcf5e`, 2026-12-12) moved it there from the `e709836` index. The standalone `ehgraph-network` on kind `noetl` runs this digest (deployed 2026-12-12).
-
-### Previous build (still published)
+### Older build: `e709836` (still published)
 
 Built from `main` at `e709836` (merge of [#26](https://github.com/noetl/ehgraph/pull/26)). The `e709836` tags remain available, for example as a rollback target; `latest` no longer points here.
 
@@ -52,6 +125,6 @@ Mount Shasta Ranch build policy: compile locally, no heavy GitHub Actions or Clo
 
 ## Digest pinning
 
-[#27](https://github.com/noetl/ehgraph/pull/27) (merge `45663cd53d1cad437a76ec2591e0fe08c4fd4c8b`) changed `deploy/template/statefulset.yaml` and `deploy/instances/ehgraph-network/statefulset.yaml` from `ghcr.io/noetl/ehgraph:latest` to the index digest (then the `e709836` index; now the `17560ba` index, see above). `:latest` is always pulled; the digest pin is what a real deploy must use.
+[#27](https://github.com/noetl/ehgraph/pull/27) (merge `45663cd53d1cad437a76ec2591e0fe08c4fd4c8b`) changed `deploy/template/statefulset.yaml` and `deploy/instances/ehgraph-network/statefulset.yaml` from `ghcr.io/noetl/ehgraph:latest` to the index digest (then the `e709836` index, then the `17560ba` index; the live kind `noetl` deployment now runs the `e53f879` index, see above). `:latest` is always pulled; the digest pin is what a real deploy must use.
 
 Test `deploy_images_are_pinned_by_digest` in `crates/ehgraph/tests/deploy_manifests.rs`: each of those two files has exactly one `image:` line, `ghcr.io/noetl/ehgraph@sha256:` plus 64 lowercase hex digits. A separate test checks that the instance file matches `scripts/render-deploy.sh`. `deploy/template/restore-job.yaml` keeps the placeholder `__IMAGE__` (filled from the live StatefulSet at restore time).

@@ -1,6 +1,6 @@
 # Deployments
 
-Last updated 2026-12-12.
+Last updated 2026-12-13.
 
 The standalone `ehgraph-network` instance runs on the existing kind cluster `noetl` on the AMD box MS-A2 (`kadyapam@10.50.0.89`, kubectl context `kind-noetl`). It was applied with `kubectl apply`, not the lifecycle playbooks.
 
@@ -10,19 +10,50 @@ Related: [Images and Registry](Images-and-Registry), [Lifecycle Playbooks](Lifec
 
 This cluster also holds the NoETL control plane, postgres, nats, and a test-server. The **embedded** ehgraph instance (`noetl-cluster` / `ehgraph-noetl-cluster`) lives in the noetl-server process. Do not modify, scale, or delete those workloads or namespaces when working on the standalone instance. Only objects in namespace `ehgraph` were added for this deploy.
 
-## Current state (image re-checked 2026-12-12 PT; other rows as of 2026-12-05, afternoon PT)
+## Current state (image re-checked 2026-12-13 PT; other rows as of 2026-12-05, afternoon PT)
 
 Namespace `ehgraph` (created for this deploy):
 
 | Object | Notes |
 |---|---|
-| StatefulSet + Service `ehgraph-network` | 1 replica, image `ghcr.io/noetl/ehgraph@sha256:0ae1df7b4cbc607ed981c747a371aea1beb29f3627fde6b2dcc9e0cfffbe9dbd` (multi-arch index of `17560ba`; updated 2026-12-12 from `sha256:ca6e4a78…`, the `e709836` index, which stays available as a rollback target) |
+| StatefulSet + Service `ehgraph-network` | 1 replica, image `ghcr.io/noetl/ehgraph@sha256:33e78283cea10eea26c48a91f8aaa2baea303ed7911f00cc4ff33fa41ce95195` (multi-arch index of `e53f879`, tags `e53f879` and `latest`; deployed 2026-12-13, updated from `sha256:0ae1df7b…`, the `17560ba` index, which stays available as the rollback target) |
 | Pod `ehgraph-network-0` | 1/1 Ready, Running, 0 restarts |
 | PVC `data-ehgraph-network-0` | 20Gi, Bound, StorageClass `standard` (local-path), volume `pvc-a7beff39-5d01-411a-8ca7-38459f0e99db` |
 | ConfigMap `ehgraph-network` | instance config (see backup prefix below) |
 | ServiceAccount `default` | the templates do not set a custom SA |
 
 `GET /healthz` on the Service (port 8080) returned **200** with `{"domain":"network","instance_id":"ehgraph-network","mode":"standalone","role":"primary","state":"serving"}` at deploy time and again when this page was written.
+
+### Upgrade to `e53f879` (2026-12-13) and rollback
+
+On 2026-12-13 the StatefulSet was updated in place:
+
+```bash
+kubectl --context kind-noetl -n ehgraph set image statefulset/ehgraph-network \
+  ehgraph=ghcr.io/noetl/ehgraph@sha256:33e78283cea10eea26c48a91f8aaa2baea303ed7911f00cc4ff33fa41ce95195
+kubectl --context kind-noetl -n ehgraph rollout status statefulset/ehgraph-network
+```
+
+After the rollout `ehgraph-network-0` was 1/1 Running with 0 restarts, the PVC stayed Bound, `/healthz` returned 200, and the logs had no errors or warnings.
+
+Rollback to the previous build `17560ba`:
+
+```bash
+kubectl --context kind-noetl -n ehgraph set image statefulset/ehgraph-network \
+  ehgraph=ghcr.io/noetl/ehgraph@sha256:0ae1df7b4cbc607ed981c747a371aea1beb29f3627fde6b2dcc9e0cfffbe9dbd
+kubectl --context kind-noetl -n ehgraph rollout status statefulset/ehgraph-network
+```
+
+New metrics exposed by `e53f879` on `/metrics` (all were 0 on the idle instance right after the deploy):
+
+- `ehgraph_head_view_compactions_total`: background head-view compactions
+- `ehgraph_head_view_compaction_failures_total`: background compactions that failed
+- `ehgraph_head_view_compactions_skipped_total`: background compactions skipped
+- `ehgraph_head_view_rebuilds_coalesced_total`: rebuilds shared by concurrent readers
+- `ehgraph_head_view_compactions_pending`: background compactions queued or running (gauge)
+- `ehgraph_tx_conflict_checks_total{path="indexed"}` and `{path="full_scan"}`: transaction conflict checks by path
+
+The pre-deploy snapshot of namespace `ehgraph` is on MS-A2 in `~/scratch/ehgraph-snapshot-20261213/` (mode 0700).
 
 ### NoETL versions on this cluster
 
