@@ -1,6 +1,6 @@
 # Deployments
 
-Last updated 2026-12-05.
+Last updated 2026-12-12.
 
 The standalone `ehgraph-network` instance runs on the existing kind cluster `noetl` on the AMD box MS-A2 (`kadyapam@10.50.0.89`, kubectl context `kind-noetl`). It was applied with `kubectl apply`, not the lifecycle playbooks.
 
@@ -10,13 +10,13 @@ Related: [Images and Registry](Images-and-Registry), [Lifecycle Playbooks](Lifec
 
 This cluster also holds the NoETL control plane, postgres, nats, and a test-server. The **embedded** ehgraph instance (`noetl-cluster` / `ehgraph-noetl-cluster`) lives in the noetl-server process. Do not modify, scale, or delete those workloads or namespaces when working on the standalone instance. Only objects in namespace `ehgraph` were added for this deploy.
 
-## Current state (re-checked 2026-12-05, afternoon PT)
+## Current state (image re-checked 2026-12-12 PT; other rows as of 2026-12-05, afternoon PT)
 
 Namespace `ehgraph` (created for this deploy):
 
 | Object | Notes |
 |---|---|
-| StatefulSet + Service `ehgraph-network` | 1 replica, image `ghcr.io/noetl/ehgraph@sha256:ca6e4a78859ffbcb6ab20a1e624e4df31c635a64cc25e8d6dedb4e6371157b76` |
+| StatefulSet + Service `ehgraph-network` | 1 replica, image `ghcr.io/noetl/ehgraph@sha256:0ae1df7b4cbc607ed981c747a371aea1beb29f3627fde6b2dcc9e0cfffbe9dbd` (multi-arch index of `17560ba`; updated 2026-12-12 from `sha256:ca6e4a78…`, the `e709836` index, which stays available as a rollback target) |
 | Pod `ehgraph-network-0` | 1/1 Ready, Running, 0 restarts |
 | PVC `data-ehgraph-network-0` | 20Gi, Bound, StorageClass `standard` (local-path), volume `pvc-a7beff39-5d01-411a-8ca7-38459f0e99db` |
 | ConfigMap `ehgraph-network` | instance config (see backup prefix below) |
