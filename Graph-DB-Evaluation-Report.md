@@ -4,15 +4,78 @@
 |---|---|
 | **Date** | 2026-12-14 |
 | **Prepared** | 2026-12-10 |
-| **Revised** | 2026-12-11 (revision 5.1: added §6.2, a side-by-side table of the final weighted ranking against the initial shortlist ranking; the former §6.2 is now §6.3. Revision 5: added Google Cloud Spanner Graph, managed and self-managed as Spanner Omni, as the 13th product across all sections (desk research only), and a new Section 1.10 final conclusion and architecture recommendation. Revision 4: added Sections 1.8 and 4.2 on implementation languages, library health, algorithms, extensibility and client protocols, plus corrections from that research (FalkorDB Bolt removal and Rust 6.x engine, Memgraph MAGE repository archived, ehgraph Bolt fix after our runs). Revision 3: every point previously marked "not verified" re-checked against live primary sources and replaced with a cited fact or an explicit "not publicly disclosed"; neutral wording throughout. Revision 2 added the executive-summary requirements, licensing, security, scaling, runtime, operations and TCO sections) |
+| **Revised** | 2026-12-14 (revision 6: fresh benchmark rerun on ehgraph `e53f879` and all other runnable engines; the full revision history is in the changelog, Section 0) |
 | **Desk research** | Verified against vendor documentation and official sources as of 9–11 December 2026 |
-| **Measurements** | Single-node container benchmark on one amd64 and one arm64 host, run 2026-12-09 22:13–23:03 PST (2026-12-10 06:13–07:03 UTC) (Section 3) |
+| **Measurements** | Single-node container benchmark on one amd64 and one arm64 host, rerun 2026-12-13 22:48–23:33 PST (2026-12-14 06:48–07:33 UTC) for revision 6; the previous runs of 2026-12-09 22:13–23:03 PST (2026-12-10 06:13–07:03 UTC) are kept for comparison (Section 3) |
+
+---
+
+## 0. Changelog
+
+**Earlier revisions (one line each):**
+
+- **Revision 1 (prepared 2026-12-10).** Initial report: desk research on 12 products (11 candidates plus ehgraph) and the single-node container benchmark of the seven runnable engines from the 2026-12-09 runs.
+- **Revision 2.** Added the executive-summary sections: baseline requirements and weighted scoring, licensing, security, scaling, runtime, operations and illustrative TCO.
+- **Revision 3.** Re-checked every point previously marked "not verified" against live primary sources and replaced it with a cited fact or an explicit "not publicly disclosed"; neutral wording throughout.
+- **Revision 4.** Added Sections 1.8 and 4.2 on implementation languages, library health, algorithms, extensibility and client protocols, with corrections from that research (FalkorDB Bolt removal and Rust 6.x engine, Memgraph MAGE repository archived, ehgraph Bolt fix after our runs).
+- **Revision 5.** Added Google Cloud Spanner Graph, managed and self-managed as Spanner Omni, as the 13th product across all sections (desk research only), and Section 1.10, the final conclusion and architecture recommendation.
+- **Revision 5.1 (2026-12-11).** Added §6.2, a side-by-side table of the final weighted ranking against the initial shortlist ranking; the former §6.2 became §6.3.
+
+**Revision 6 (2026-12-14): fresh benchmark rerun.**
+
+- **Rerun.** The same harness (`bench/graph-db-eval`, unchanged since the 2026-12-09 result set) was rerun from ehgraph `main` at `e53f879` on the same two hosts, with the same limits (8 CPUs, 8 GiB per database container), the same client image and drivers, and the same pinned image digests for every engine except ehgraph [^r6-8]. All seven engines ran at sizes S and M on both hosts, and ehgraph over Bolt ran at S and, for the first time, at M.
+  - amd64: AMD Ryzen 9 9955HX, runs under `nice -n 10`, 2026-12-13 22:48–23:25 PST.
+  - arm64: NVIDIA DGX Spark, 2026-12-13 22:50–23:33 PST.
+  - ehgraph image `ghcr.io/noetl/ehgraph:e53f879`: multi-arch index `sha256:33e78283cea10eea26c48a91f8aaa2baea303ed7911f00cc4ff33fa41ce95195`; amd64 child manifest `sha256:b264b98d7e904af3f45f7025d7d465b953297835b3fcf686d4b12dddb6ff8447` (local image id 783ab624435f); arm64 child manifest `sha256:ee7f76e32ee3f6fbf22a6e7c61c0a8785a685757ea7bcbab6bddf8c59086e334` (local image id 5cf7bad92883). The harness recorded the locally resolved digest: amd64 `sha256:8c3eefab3118…`, arm64 `sha256:33e78283cea1…` (the index). Previous image: `e709836` (2026-12-09 22:13–23:03 PST).
+  - Every run of the seven main engines finished with status ok and verdict pass. All benchmark containers and volumes were removed after the runs.
+- **ehgraph changes between `e709836` and `e53f879`** (merged pull requests; ehgraph still reports version 0.1.0 and has no GitHub releases):
+  - PR #35, `fix(bolt): set TCP_NODELAY on accepted sockets (#33)`, merged 2026-12-10 09:20 PST. It fixed issue #33 (Bolt ~40 ms per request), which was closed on 2026-12-10 [^r6-1][^r6-2].
+  - PR #37, `perf(api): advance cached head view incrementally on commits (#36)`, merged 2026-12-12 22:15 PST. It fixes #36, "Cypher writes rebuild the whole head view: ~34 ms per CREATE at 10k nodes / 100k edges (vs ~1.3 ms graph.upsert)", with an immutable base SessionGraph plus a copy-on-write delta overlay [^r6-3][^r6-7].
+  - PR #38, `fix(cypher): detect edge-move and endpoint-reactivation write skew in tx conflict check`, merged 2026-12-12 22:18 PST [^r6-4].
+  - PR #40, `perf(tx): O(delta) indexed commit-time conflict check with exact full-scan fallback`, merged 2026-12-13 08:49 PST [^r6-5].
+  - PR #41, `perf(head-view): background compaction and single-flight coalesced rebuilds (follow-up to #37)`, merged 2026-12-13 08:52 PST [^r6-6].
+  - PR #39 only pinned a deploy image.
+- **ehgraph before/after (2026-12-09 `e709836` → 2026-12-13 `e53f879`; p50 unless noted):**
+
+  | Measurement | amd64 | arm64 |
+  |---|---:|---:|
+  | Bolt, size S: point read (ms) | 41.1 → 0.12 | 41.9 → 0.60 |
+  | Bolt, size S: 1-hop (ms) | 41.2 → 0.18 | 42.1 → 0.71 |
+  | Bolt, size S: single Cypher write (ms) | 250 → 1.55 | 271 → 12.9 |
+  | Bolt, size S: 1-hop ops/s, 32 clients | 769 → 46,499 | 763 → 39,298 |
+  | Bolt, size M | not run → OOM-killed | not run → OOM-killed |
+  | HTTP, size M: point read (ms) | 0.23 → 0.23 | 0.89 → 0.90 |
+  | HTTP, size M: 3-hop (ms) | 9.63 → 9.10 | 13.1 → 12.6 |
+  | HTTP, size M: shortest path (ms) | 21.2 → 20.8 | 25.0 → 23.9 |
+  | HTTP, size M: single write, `graph.upsert` (ms) | 1.47 → 1.55 | 14.5 → 12.0 |
+  | HTTP, size M: 1-hop ops/s, 32 clients | 37,299 → 37,378 | 33,165 → 33,221 |
+  | HTTP, size M: bulk load (elements/s) | 81,209 → 91,709 | 39,552 → 45,179 |
+  | HTTP, size M: RSS after load (MiB) | 4,080 → 4,119 | 4,129 → 4,125 |
+
+  The Bolt `TCP_NODELAY` defect is fixed and now measured, and single Cypher writes over Bolt at size S are as fast as `graph.upsert` (Section 3.9). The HTTP figures, which are ehgraph's main measured interface, changed little.
+- **What could not run.** ehgraph over Bolt at size M: on both hosts the ehgraph container was killed by the memory-cgroup OOM killer during the single-write workload (exit 137; 590 of 1,000 writes completed on amd64, 406 on arm64), and every later workload failed. RSS after load was about 4.1 GiB, the same as the HTTP M run, which survived. The run was not repeated with a larger memory limit, to keep limits identical, and the cause was not investigated further. No Bolt M latencies are reported (Section 3.9). TigerGraph, GraphDB and Stardog remain unmeasured for licence reasons, and the managed services and Spanner Graph remain desk research only.
+- **Run-to-run variation.** Some engines with identical images moved materially between the two runs, for example FalkorDB's amd64 M shortest-path median (28.2 → 5.70 ms), JanusGraph's amd64 M 32-client throughput (5,629 → 22,769 ops/s) and NebulaGraph's amd64 S bulk load (74,416 → 20,045 elements/s). These are reported as run-to-run variation, without inferred causes (Section 3.12).
+- **Scores and ranking: no change.** All totals, ranks, sensitivity results and the §6.2 table are unchanged.
+  - ehgraph keeps P3. The fixed Bolt path removes a defect on a secondary interface, but the HTTP results that the P3 rationale rests on are essentially unchanged: ehgraph still has the slowest single writes of the seven, a 3-hop median well behind the leaders (sixth of seven on amd64 at M), and a shortest-path median behind four engines at M on amd64. The Bolt M run failed with an OOM kill, so there is no M-scale evidence for Bolt. None of this meets the "meets Musts and most Shoulds" level of a 4.
+  - The other six measured engines ran identical images, so their scores are kept. The rerun's largest shifts for them (FalkorDB's 3-hop and shortest path, JanusGraph's 32-client throughput) are within the run-to-run variation seen between two runs of the same image and do not change the relative position each score rests on: FalkorDB already scored 4 and keeps the lowest simple-read latencies on amd64 and the highest 32-client throughput on both hosts; JanusGraph keeps the slowest shortest path by about three orders of magnitude (2,913 ms at M on amd64). The performance rationales in §1.2 now quote the rerun figures; Neo4j's no longer claims the lowest 3-hop median, which FalkorDB had in the rerun.
+- **Sections updated.** Header; this changelog; the Section 1 introduction; Section 3 throughout (new tables, charts from the rerun, §3.1/§3.2 dates and digests, §3.9 before/after, new §3.12); measured figures and ehgraph statements in §1.2 (rationales only), §1.5, §1.8, §1.9, §1.10, §2.3, §4.2, §5 profiles, §6.2 (note only), §7.5 and Appendix A. The four notes on how Spanner Graph entered the evaluation now read "added when the evaluation scope was extended". New sources are footnotes [^r6-1] to [^r6-8] below; all earlier footnotes and references are kept.
+
+#### Sources for revision 6
+
+[^r6-1]: noetl/ehgraph PR #35, "fix(bolt): set TCP_NODELAY on accepted sockets (#33)" (merged 2026-12-10) — https://github.com/noetl/ehgraph/pull/35 — accessed 2026-12-13
+[^r6-2]: noetl/ehgraph issue #33, "Bolt: ~40 ms per request (no TCP_NODELAY, multi-write replies)" (closed 2026-12-10) — https://github.com/noetl/ehgraph/issues/33 — accessed 2026-12-13
+[^r6-3]: noetl/ehgraph PR #37, "perf(api): advance cached head view incrementally on commits (#36)" (merged 2026-12-12) — https://github.com/noetl/ehgraph/pull/37 — accessed 2026-12-13
+[^r6-4]: noetl/ehgraph PR #38, "fix(cypher): detect edge-move and endpoint-reactivation write skew in tx conflict check" (merged 2026-12-12) — https://github.com/noetl/ehgraph/pull/38 — accessed 2026-12-13
+[^r6-5]: noetl/ehgraph PR #40, "perf(tx): O(delta) indexed commit-time conflict check with exact full-scan fallback" (merged 2026-12-13) — https://github.com/noetl/ehgraph/pull/40 — accessed 2026-12-13
+[^r6-6]: noetl/ehgraph PR #41, "perf(head-view): background compaction and single-flight coalesced rebuilds (follow-up to #37)" (merged 2026-12-13) — https://github.com/noetl/ehgraph/pull/41 — accessed 2026-12-13
+[^r6-7]: noetl/ehgraph issue #36, "Cypher writes rebuild the whole head view: ~34 ms per CREATE at 10k nodes / 100k edges (vs ~1.3 ms graph.upsert)" — https://github.com/noetl/ehgraph/issues/36 — accessed 2026-12-13
+[^r6-8]: ehgraph benchmark harness results, directory `bench/graph-db-eval/results-2026-12-13/` (summary.md, summary.csv, charts and per-run JSON files of the 2026-12-13 rerun) in https://github.com/noetl/ehgraph — accessed 2026-12-13
 
 ---
 
 ## 1. Executive summary
 
-This summary covers 13 products. Revision 5 adds Google Cloud Spanner Graph as the 13th, desk-researched only and not benchmarked. It is assessed in two forms throughout: **managed Spanner** on Google Cloud, and **Spanner Omni**, the self-managed version that runs on-premises, on AWS, on Azure or on Google Cloud. The summary starts with the legally binding licensing picture, then the proposed baseline requirements and weighted scoring, followed by security, scaling, runtime, operations and an illustrative TCO. Section 1.8 compares implementation languages, library health, algorithms, extensibility and client protocols (detail in Section 4.2). Section 1.9 gives the overall findings, recommendations and headline measured results. Section 1.10 gives the final conclusion and an architecture recommendation for an operational network-topology graph with post-quantum (PQC) requirements. New facts in Sections 1.1–1.8 are cited as footnotes; "not verified" marks claims we could not confirm from a current primary source, and "by quote" marks prices that are not public.
+This summary covers 13 products. Revision 5 adds Google Cloud Spanner Graph as the 13th, desk-researched only and not benchmarked. It is assessed in two forms throughout: **managed Spanner** on Google Cloud, and **Spanner Omni**, the self-managed version that runs on-premises, on AWS, on Azure or on Google Cloud. The summary starts with the legally binding licensing picture, then the proposed baseline requirements and weighted scoring, followed by security, scaling, runtime, operations and an illustrative TCO. Section 1.8 compares implementation languages, library health, algorithms, extensibility and client protocols (detail in Section 4.2). Section 1.9 gives the overall findings, recommendations and headline measured results; revision 6 replaced every measured figure with a fresh benchmark rerun of 2026-12-13 (changelog in Section 0). Section 1.10 gives the final conclusion and an architecture recommendation for an operational network-topology graph with post-quantum (PQC) requirements. New facts in Sections 1.1–1.8 are cited as footnotes; "not verified" marks claims we could not confirm from a current primary source, and "by quote" marks prices that are not public.
 
 ### 1.1 License comparison
 
@@ -259,7 +322,7 @@ Hosting cloud and query language are open. If they are fixed, they become gates 
   - S4: LDAP, OIDC, property-level RBAC, intra-cluster TLS; no native at-rest encryption [^req3].
   - H4: clustering and online backup in EE; Aura Business Critical 99.95% [^req4][^req5].
   - Sc3: no write sharding; composite databases are EE only [^req4] (§1).
-  - P4: lowest 3-hop (1.21 ms) and near-best shortest path (0.54 ms; ArcadeDB 0.53 ms) with durable writes (0.80 ms) [^req1] (§1).
+  - P4: lowest shortest path at M on amd64 (0.57 ms; ArcadeDB 0.63 ms) and second-lowest 3-hop (1.19 ms; FalkorDB 0.96 ms) with durable writes (0.80 ms) [^req1] (§1; revision 6 rerun, §3.5).
   - O4: Helm; Aura on three clouds [^req4] (§2).
   - E5: GDS, CDC/Kafka, GQL [^req1] (§6.1).
   - T2: EE by quote; Aura Business Critical R1 $1.41M [^req5].
@@ -268,7 +331,7 @@ Hosting cloud and query language are open. If they are fixed, they become gates 
   - S3 (lc): EE adds property-level permissions, LDAP and audit; no at-rest encryption documented (data-security docs cover SSL only) [^vg6-32]; OSS has auth off by default [^req3].
   - H3 (lc): Raft replicas; DR not evidenced [^req4] (§1).
   - Sc4 (lc): distributed partitions; `BALANCE DATA` is EE [^req4] (§1).
-  - P3: fastest load (208k elements/s), but 3-hop 5.05 ms and 15.8k ops/s [^req1] (§1).
+  - P3: fastest load (200k elements/s), but 3-hop 5.45 ms and 15.2k ops/s [^req1] (§1; revision 6 rerun, §3.5).
   - O3: operator; backup and restore in Community [^req4] (§3).
   - E2: no audited benchmarks; OSS line stalled [^req1] (§6.1).
   - T3: $0 OSS (R2 $960k); EE by quote [^req5].
@@ -277,7 +340,7 @@ Hosting cloud and query language are open. If they are fixed, they become gates 
   - S2 (lc): root password enforced, type-level permissions; SSL off by default; no LDAP or audit logging documented [^req3][^vg6-27].
   - H3 (lc): free Raft HA; Raft via Apache Ratis, majority write quorum by default [^req4][^vg6-28] (§1).
   - Sc2: full copy per node, no sharding [^req1] (§6.1).
-  - P4: shortest path 0.53 ms, 135 MiB RSS [^req1] (§1).
+  - P4: shortest path 0.63 ms (second to Neo4j on amd64, lowest on arm64), 133 MiB RSS [^req1] (§1; revision 6 rerun, §3.5).
   - O2 (lc): official Helm chart, non-blocking `BACKUP DATABASE` plus a backup scheduler, Prometheus endpoint enabled by default [^req4][^vg6-29][^vg6-30].
   - E2: smaller ecosystem [^req1] (§6.1).
   - T4: $0, with optional $599 per server per month support [^req5].
@@ -295,7 +358,7 @@ Hosting cloud and query language are open. If they are fixed, they become gates 
   - S4: RBAC/LBAC/PBAC, SSO, audit, cluster TLS [^req3].
   - H3 (lc): EE automatic failover; backup is snapshot-based (CREATE SNAPSHOT, then RECOVER SNAPSHOT from local, S3 or HTTP; in HA, MAIN pushes the restore to REPLICAs) [^req4][^vg6-3].
   - Sc2: in-memory, no sharding [^req4] (§1).
-  - P4: among the lowest write and point-read latencies (FalkorDB lower on amd64; Memgraph lowest on arm64), but writes not fsynced, and shortest path 96 ms [^req1] (§1).
+  - P4: among the lowest write and point-read latencies (FalkorDB lower on amd64; Memgraph lowest on arm64), but writes not fsynced, and shortest path 96.6 ms [^req1] (§1; revision 6 rerun, §3.5).
   - O3: HA Helm chart; metrics are EE [^req4] (§3).
   - E3: GraphRAG focus [^req1] (§6.1).
   - T2 (lc): by quote; R2 infrastructure not costed [^req5].
@@ -304,7 +367,7 @@ Hosting cloud and query language are open. If they are fixed, they become gates 
   - S1: no auth by default, no authorizer [^req3].
   - H3 (lc): through the backend; eventual consistency [^req1] (§6.1).
   - Sc5: Cassandra, Scylla or HBase [^req4] (§1).
-  - P1: slowest shortest path (3,987 ms) and 5.6k ops/s, measured on BerkeleyDB [^req1] (§1).
+  - P1: slowest shortest path (2,913 ms) and slowest 3-hop (10.4 ms) at M on amd64, measured on BerkeleyDB; 32-client throughput was 22.8k ops/s in the rerun but 5.6k ops/s in the 2026-12-09 runs with the same image [^req1] (§1; §3.12).
   - O1: two distributed systems; no Prometheus reporter [^req4] (§3).
   - E3: TinkerPop standard.
   - T3: $0 licence; highest staffing [^req5].
@@ -323,7 +386,7 @@ Hosting cloud and query language are open. If they are fixed, they become gates 
   - S2: Redis ACLs; `nopass` by default [^req3].
   - H2 (lc): replicas; persistence off by default [^req4].
   - Sc2: a single graph is not sharded [^req4] (§1).
-  - P4: best 1-hop (0.089 ms) and 75.5k ops/s; writes not synced [^req1] (§1).
+  - P4: best 1-hop (0.097 ms) and 71.2k ops/s; writes not synced [^req1] (§1; revision 6 rerun, §3.5).
   - O3: needs Redis skills [^req4] (§3).
   - E3: GraphRAG SDK [^req1] (§6.1).
   - T3 (lc): Cloud from $350 per 8 GB; not costed at R1/R2 [^req5].
@@ -332,7 +395,7 @@ Hosting cloud and query language are open. If they are fixed, they become gates 
   - S1: no TLS; static tokens; unauthenticated metrics [^req3].
   - H0: no replica [^req4] (§1).
   - Sc1: single node; design point about 10^6 elements [^req4] (§2).
-  - P3: strong point and 1-hop reads, weak 3-hop, shortest path and writes [^req1] (§1).
+  - P3: strong point and 1-hop reads, weak 3-hop, shortest path and writes [^req1] (§1). Kept in revision 6: the rerun measured the fixed Bolt path at size S, but the HTTP results changed little and the Bolt run at size M was OOM-killed (§3.9; Section 0).
   - O2: StatefulSet, playbooks, Prometheus, backup to GCS; own team only [^req4] (§3).
   - E1: pre-1.0, no vendor.
   - T3 (lc): not costed [^req5].
@@ -604,19 +667,19 @@ Notes:
 | Product | Self-managed on-prem | Kubernetes (official) | Managed cloud service (clouds) | CPU architectures | Hardware guidance for ~100M nodes / ~1B edges | Our measured footprint at M, amd64 / arm64 (RSS MiB; disk MiB) [^ops41] |
 |---|---|---|---|---|---|---|
 | TigerGraph | 64-bit Linux tarball installer (no RPM/DEB documented) [^vg4-7] | TigerGraph Kubernetes Operator [^ops33] | Savanna: AWS only per its FAQ (the same page also says "AWS, Azure, GCP") [^ops32] | x86_64 only ("runs on x86_64 CPUs"; ARM not listed) [^vg4-8] | CE cannot hold it if data exceeds 300 GB [^ops31]. Generic production spec: ≥32 cores, ≥64 GB RAM; no per-graph-size sizing [^vg4-8] | not benchmarked |
-| NebulaGraph | Yes (OSS) | NebulaGraph Operator [^ops34] | NebulaGraph Cloud (trial offered) [^vg4-9]; AWS Marketplace listing [^vg4-10]; Azure Marketplace listing [^vg5-38]; GCP not found | Measured amd64 and arm64 [^ops41] | Production spec 48 cores, 256 GB RAM, 2 × 1.6 TB NVMe; memory ≈ (nodes+edges) × 16 B + RocksDB buffers/cache, × 120% [^vg4-11] | 320 / 344; 172 / 173 |
-| Neo4j | Yes (CE and EE) | Official Neo4j Helm charts, "the recommended way to run Neo4j on Kubernetes" [^ops9] | AuraDB on AWS, Azure and Google Cloud, "over 60 global regions" [^ops10] | Measured amd64 and arm64 [^ops41] | Page cache ≈ 1.2 × (store plus index size) [^ops6]. Store size at this scale: not measured (we measured size M only; see last column) | 3,824 / 3,804; 900 / 900 |
-| Memgraph | Yes | Official Helm charts (standalone, Lab, HA) [^ops15] | Memgraph Cloud on AWS, 6 regions [^ops16] | Measured amd64 and arm64 [^ops41] | Formula gives ≈ 11 GB (nodes) + 140 GB (edges) ≈ 151 GB RAM **before properties and indexes** [^ops14] | 811 / 754; 141 / 141 |
-| FalkorDB | Yes (Redis module/container) | Bitnami Redis Helm chart with the FalkorDB module; no dedicated chart [^ops19] | FalkorDB Cloud [^ops20]: AWS and GCP; Azure on Enterprise [^vg4-28] | Measured amd64 and arm64 [^ops41] | In-memory: RAM ≥ dataset. No published per-node/edge sizing; vendor calculator gives 3,326 MB for 1M nodes / 50M edges [^vg4-25] | 164 / 484; 0.00 / 0.00 (no snapshot written yet; not a real footprint) |
+| NebulaGraph | Yes (OSS) | NebulaGraph Operator [^ops34] | NebulaGraph Cloud (trial offered) [^vg4-9]; AWS Marketplace listing [^vg4-10]; Azure Marketplace listing [^vg5-38]; GCP not found | Measured amd64 and arm64 [^ops41] | Production spec 48 cores, 256 GB RAM, 2 × 1.6 TB NVMe; memory ≈ (nodes+edges) × 16 B + RocksDB buffers/cache, × 120% [^vg4-11] | 313 / 331; 172 / 172 |
+| Neo4j | Yes (CE and EE) | Official Neo4j Helm charts, "the recommended way to run Neo4j on Kubernetes" [^ops9] | AuraDB on AWS, Azure and Google Cloud, "over 60 global regions" [^ops10] | Measured amd64 and arm64 [^ops41] | Page cache ≈ 1.2 × (store plus index size) [^ops6]. Store size at this scale: not measured (we measured size M only; see last column) | 3,833 / 3,818; 900 / 900 |
+| Memgraph | Yes | Official Helm charts (standalone, Lab, HA) [^ops15] | Memgraph Cloud on AWS, 6 regions [^ops16] | Measured amd64 and arm64 [^ops41] | Formula gives ≈ 11 GB (nodes) + 140 GB (edges) ≈ 151 GB RAM **before properties and indexes** [^ops14] | 800 / 770; 141 / 141 |
+| FalkorDB | Yes (Redis module/container) | Bitnami Redis Helm chart with the FalkorDB module; no dedicated chart [^ops19] | FalkorDB Cloud [^ops20]: AWS and GCP; Azure on Enterprise [^vg4-28] | Measured amd64 and arm64 [^ops41] | In-memory: RAM ≥ dataset. No published per-node/edge sizing; vendor calculator gives 3,326 MB for 1M nodes / 50M edges [^vg4-25] | 153 / 543; 0.00 / 0.00 (no snapshot written yet; not a real footprint) |
 | Stardog | Yes (EE) | Old Helm chart archived; replaced by kube-stardog-stack [^ops36] | Stardog Cloud on AWS (us-west-2, us-east-1, eu-central-1); Azure listed as planned [^vg4-18] | Docs: x86-64 only, ARM not supported [^vg4-19] (Docker Hub tags also list arm64) | Docs: 1B triples → 64 GB RAM; 10B → 128 GB; ≥8 CPUs for production [^vg4-16] | not benchmarked |
-| JanusGraph | Yes (JVM, plus a backend cluster) | No official chart or K8s docs (third-party charts only) [^vg4-29] | None from the project | Measured amd64 and arm64 (BerkeleyDB backend) [^ops41] | Sized by the backend (Cassandra/Scylla/HBase); backend sizing at this scale not measured (we measured BerkeleyDB at size M only; see last column) | 5,470 / 5,665; 103 / 111 |
-| ArcadeDB | Yes | Official Helm chart (repo helm.arcadedb.com, StatefulSet) [^vg4-30] | No managed service; self-run AWS/Azure Marketplace images [^vg4-31] | Measured amd64 and arm64 [^ops41] | Only profile baselines (default 800 MB RAM); no sizing by data volume [^vg4-32] | 135 / 135; 78.3 / 95.9 |
+| JanusGraph | Yes (JVM, plus a backend cluster) | No official chart or K8s docs (third-party charts only) [^vg4-29] | None from the project | Measured amd64 and arm64 (BerkeleyDB backend) [^ops41] | Sized by the backend (Cassandra/Scylla/HBase); backend sizing at this scale not measured (we measured BerkeleyDB at size M only; see last column) | 5,528 / 5,639; 113 / 104 |
+| ArcadeDB | Yes | Official Helm chart (repo helm.arcadedb.com, StatefulSet) [^vg4-30] | No managed service; self-run AWS/Azure Marketplace images [^vg4-31] | Measured amd64 and arm64 [^ops41] | Only profile baselines (default 800 MB RAM); no sizing by data volume [^vg4-32] | 133 / 135; 78.3 / 133 |
 | Cosmos DB Gremlin | No (managed only) | n/a | Azure only [^ops26] | n/a | Throughput is RU-based; capacity via partitions [^ops25] | not benchmarked |
 | Amazon Neptune | No (managed only) | n/a | AWS only [^ops22] | n/a | Instance sizing: AWS guidance, about two thirds of instance memory goes to the buffer-pool cache; scale up if cache hit rate stays below 99.9% [^vg4-3]. Storage up to 128 TiB [^ops21]; no limit on vertex/edge count [^vg4-12] | not benchmarked |
 | Spanner Graph — managed | No (managed only) | n/a | Google Cloud only; graph needs the Enterprise or Enterprise Plus edition [^sb-2] | n/a | 10 TiB per node; keep CPU below 65% (regional) or 45% per region (multi-region) [^sa-36]. No graph-specific sizing published | not benchmarked |
 | Spanner Graph — Spanner Omni | Yes: on-premises Linux (RHEL 9, Ubuntu 22, kernel ≥ 5.3) on VMs or containers [^sa-4][^sa-1] | Helm chart; no operator documented [^sa-1][^sb-6] | Not a managed service. Self-managed on Google Cloud (GKE, Compute Engine), AWS (EKS, EC2) and, since 2026-12-02, Azure (AKS, VMs) [^sb-6][^sb-11] | **x86-64 only** for Linux servers; Apple M1–M3 on macOS for development only; Linux arm64 server not documented [^sa-4] | 4 GB RAM and 500 GB storage per vCPU; 500 IOPS and 30 MB/s per vCPU; "Local disks aren't supported" [^sa-4][^sa-1] | not benchmarked |
 | GraphDB | Yes | Official GraphDB Helm chart (12.7.3) [^ops38] | AWS Marketplace (AMIs and 12-core cluster SaaS) [^vg4-20]; vendor also states Azure Marketplace SaaS [^vg4-21] | amd64 and arm64 Docker images [^vg4-22]; Arm AMI [^vg4-20] | Docs: 1.5B statements → 43 GB RAM; 3B → 74 GB [^vg4-23] | not benchmarked |
-| ehgraph | Container (multi-arch amd64/arm64 index on GHCR) [^ops44] | Plain StatefulSet template, 1 replica, ReadWriteOnce volume; no operator [^ops43] | None | amd64 and arm64 images [^ops44]; measured on both [^ops41] | ≈ 670 B/element bare to ≈ 1,660 B/element with properties, plus about 20% allocator overhead [^ops43]. For 1.1B elements that is ≈ 0.7–1.8 TB RAM on one node before allocator overhead (≈ 0.9–2.2 TB with it). Its design point is ~10^6 elements [^ops41] | 4,080 / 4,129; 297 / 297 |
+| ehgraph | Container (multi-arch amd64/arm64 index on GHCR) [^ops44] | Plain StatefulSet template, 1 replica, ReadWriteOnce volume; no operator [^ops43] | None | amd64 and arm64 images [^ops44]; measured on both [^ops41] | ≈ 670 B/element bare to ≈ 1,660 B/element with properties, plus about 20% allocator overhead [^ops43]. For 1.1B elements that is ≈ 0.7–1.8 TB RAM on one node before allocator overhead (≈ 0.9–2.2 TB with it). Its design point is ~10^6 elements [^ops41] | 4,119 / 4,125; 297 / 297 |
 
 Notes:
 - The 100M/1B figures are arithmetic on vendor per-element numbers. They are not measurements.
@@ -881,13 +944,13 @@ Notes:
   
   Only the managed services are TLS-only (Neptune, Cosmos DB, managed Spanner) [^ed-36][^ed-48][^sb-7]. Spanner Omni's docs make TLS 1.3 for clients and mTLS between servers mandatory ("You must configure"), and Omni supports client-certificate authentication [^sa-7][^sa-29]. Client mTLS is available in Neo4j, JanusGraph, FalkorDB (via Redis) and GraphDB (Enterprise only) [^ea-29][^eb-58][^ea-86][^ec-58]. TigerGraph's mTLS arrives with 4.3.0, still at RC [^eb-44][^eb-30]. Client mTLS is absent or undocumented for Memgraph, NebulaGraph, Stardog, Neptune and Cosmos DB; ArcadeDB documents mTLS only for HA Raft, not client listeners [^ea-56][^eb-26][^ed-33][^ed-48][^ec-7].
 - **Wire performance.** Binary protocols are available from most self-hosted engines: Bolt, RESP with pipelining, GraphBinary and gRPC [^ea-30][^ea-87][^eb-58][^ec-13]. TigerGraph, GraphDB and Neptune Analytics are HTTP-only; Stardog is too, apart from its optional BI Server (MySQL wire, off by default) [^eb-43][^ec-36][^ec-38][^ed-34]. Cosmos DB is text GraphSON v2 only [^ed-37]. Spanner uses gRPC (managed also offers REST; Omni is gRPC only) [^sb-7].
-  - ehgraph's measured ~40 ms Bolt stall was a `TCP_NODELAY` bug, fixed after our runs. The post-fix figure of 0.10 ms is project-published and was not re-measured in this evaluation [^ed-17][^ed-16].
+  - ehgraph's ~40 ms Bolt stall, measured in the 2026-12-09 runs, was a `TCP_NODELAY` bug fixed by PR #35. The revision 6 rerun on `e53f879` measured Bolt point reads at 0.12 ms p50 (amd64, size S), against 41.1 ms before the fix; the Bolt run at size M was OOM-killed (§3.9) [^ed-17][^ed-16][^r6-1].
 
 **Languages, library health and algorithms**
 
 | Product | Implementation language & runtime | Memory-safety profile | Engine & library health | Graph algorithms (OSS vs commercial) |
 |---|---|---|---|---|
-| **ehgraph** | Rust (native, Tokio async); Python/Shell for tooling only | Memory-safe Rust; unsafe seen only for libc::flock (partial check); 237 locked crates; no cargo-audit in CI; no advisories published | Active, pre-1.0: v0.1.0, no releases, not on crates.io; last push 2026-12-10 (Bolt TCP_NODELAY fix); uses official Neo4j drivers | None beyond shortestPath/allShortestPaths and variable-length paths; CALL procedures TODO; single Apache-2.0 edition; no algorithm roadmap [^ed-1][^ed-2][^ed-3][^ed-4][^ed-5][^ed-6][^ed-7][^ed-8][^ed-9][^ed-11][^ed-12][^ed-13][^ed-14][^ed-15][^ed-16][^ed-17] |
+| **ehgraph** | Rust (native, Tokio async); Python/Shell for tooling only | Memory-safe Rust; unsafe seen only for libc::flock (partial check); 237 locked crates; no cargo-audit in CI; no advisories published | Active, pre-1.0: v0.1.0, no releases, not on crates.io; Bolt TCP_NODELAY fix merged 2026-12-10, write-path and conflict-check PRs #37–#41 merged 2026-12-12/13; uses official Neo4j drivers | None beyond shortestPath/allShortestPaths and variable-length paths; CALL procedures TODO; single Apache-2.0 edition; no algorithm roadmap [^ed-1][^ed-2][^ed-3][^ed-4][^ed-5][^ed-6][^ed-7][^ed-8][^ed-9][^ed-11][^ed-12][^ed-13][^ed-14][^ed-15][^ed-16][^ed-17][^r6-3][^r6-6] |
 | **Neo4j** | Java + Scala (JVM); Enterprise components closed-source | Memory-safe JVM; large Maven dependency tree; Trust Center disclosure route; no GitHub advisories | Active: monthly 2026.x tags (2026.11.0), 5.26.35 LTS patched; all official drivers, APOC, GDS, Kafka/Spark connectors released Oct-Dec 2026; neo4j-streams archived; HTTP API deprecated (Query API replaces it) | Separate GDS plugin: centrality, community, similarity, path finding, embeddings, link prediction, ML pipelines; Community capped at 4 cores and 3 models, Enterprise unlimited (licence key); no public roadmap found [^ea-1][^ea-2][^ea-3][^ea-4][^ea-5][^ea-6][^ea-7][^ea-8][^ea-9][^ea-10][^ea-11][^ea-12][^ea-13][^ea-14][^ea-15][^ea-16][^ea-19][^ea-20][^ea-21][^ea-22][^ea-23][^ea-24][^ea-25][^ea-26][^ea-27][^ea-28][^ea-29][^ea-30] |
 | **Memgraph** | C++ (native), Python and Rust for modules | Not memory-safe (C++); native modules can crash the server; no SECURITY.md, no GitHub advisories; FIPS image available | Active: v3.15.0 (2026-12-09), frequent releases; MAGE repo archived (merged into memgraph/memgraph from 3.8.0); mgcxx archived; pymgclient/mgclient/GQLAlchemy active; nodemgclient stale since 2023 | Built-in BFS/DFS/weighted and K shortest paths; MAGE modules: centrality, Louvain/Leiden, similarity, node2vec, GNN/TGN, cuGraph; dynamic (*_online) algorithms Enterprise-only; no public roadmap documented [^ea-31][^ea-32][^ea-33][^ea-34][^ea-35][^ea-36][^ea-37][^ea-38][^ea-39][^ea-40][^ea-41][^ea-42][^ea-43][^ea-44][^ea-50][^ea-51][^ea-52][^ea-53][^ea-54][^ea-55][^ea-56][^ea-57] |
 | **FalkorDB** | Rust (6.x engine) with C deps (GraphBLAS, LAGraph, RediSearch); 4.x line is C; Redis/Valkey module | Rust core memory-safe outside unsafe/FFI; C dependencies and host Redis/Valkey process; fuzzing in repo; no SECURITY.md, no GitHub advisories | Very active: 6.2.1 (Rust, 2026-11-24) and 4.24.0 (C, 2026-12-10) in parallel; clients active, Java/Rust clients pre-1.0; falkordb-rs-next-gen archived | Built-in algo.*: BFS, SPpath, SSpath, MSF (A* is listed in the docs but has not shipped in a release), PageRank, betweenness, harmonic, WCC, CDLP, MaxFlow; no edition split; Leiden/Louvain, A*, CCH being ported to 6.x (release notes) [^ea-58][^ea-59][^ea-60][^ea-61][^ea-62][^ea-63][^ea-64][^ea-65][^ea-66][^ea-67][^ea-68][^ea-69][^ea-72][^ea-73][^ea-79][^ea-80][^ea-81][^ea-82][^ea-83][^ea-84][^ea-85][^ea-86][^ea-87] |
@@ -905,14 +968,14 @@ Notes:
 
 | Product | Pluggability | Extension languages & isolation | Client protocols | Wire security | Wire performance |
 |---|---|---|---|---|---|
-| **ehgraph** | None: no UDF/procedures, fixed custom log storage, built-in bearer-token auth; embeddable as a Rust crate | No in-engine user code; embedded mode shares the host process | MCP JSON-RPC over HTTP; HTTP tools / POST /v1/cypher; Neo4j Query API v2 shape; Bolt 5.0/4.4 (optional) | No native TLS/mTLS on any listener; bearer tokens in plaintext; adequate only on loopback or behind a TLS proxy/mesh | Bolt binary and pipelined; HTTP/JSON request/response; Bolt ~40 ms stall (#33) fixed by PR #35 on 2026-12-10, after our measured image (not re-measured); Cypher writes still slow |
-| **Neo4j** | Java/JVM procedures and functions (JAR in plugins); Enterprise auth-plugin SPI; no pluggable storage, index or protocol backends | In-process in the server JVM, no sandbox; allowlist (default *) and 'unrestricted' opt-in only | Bolt (TCP/WebSocket, 7687); HTTP/HTTPS Query API (JSON); HTTP transactional API (deprecated) | Adequate when tls_level=REQUIRED, HTTP disabled, client_auth=REQUIRE where possible; concern: Bolt TLS off and plain HTTP on by default; Community has no RBAC | Binary PackStream with lazy streaming and driver pooling; HTTP/JSON slower (not measured); report: 0.30 ms point p50, 36,043 ops/s at 32 clients (probably client-limited) |
-| **Memgraph** | Query modules in C, C++, Python, Rust; external auth modules (Enterprise); three built-in storage modes; no pluggable storage or index backend | Query modules in-process, no sandbox (crash risk); auth modules out-of-process over pipes | Bolt 1/4.0/4.1/4.3/5.2 (TCP 7687); Bolt over WebSocket (plaintext only); Monitoring WebSocket (7444); Metrics HTTP (Enterprise) | Adequate when Bolt cert/key set (then plaintext refused), users created, monitoring port firewalled; concerns: plaintext and no auth by default, no Bolt mTLS, RBAC Enterprise-only | Binary Bolt, Neo4j drivers handle pooling/streaming; report: lowest arm64 point p50 (0.084 ms), 36,903 ops/s at 32 clients (amd64) |
-| **FalkorDB** | JavaScript UDFs (QuickJS, read-only); no pluggable storage, index or auth; host can load other Redis modules | UDFs in-process (embedded QuickJS, heap/stack caps); no sandbox statement; gate GRAPH.UDF via ACL | RESP (Redis/Valkey); Bolt: removed in 4.20.0; BOLT_PORT unused in 6.x (docs still say experimental) | Adequate when host runs TLS-only with tls-auth-clients yes, default user disabled, graph-scoped ACLs; concerns: plaintext and nopass default user, no LDAP/SSO | RESP with client pipelining; RESULTSET_SIZE cap 10,000 default; report: highest 32-client throughput (75,501 ops/s amd64) |
-| **NebulaGraph** | C++ .so UDFs (dlopen); fixed RocksDB storage; external Elasticsearch 7.x full-text; compiled-in auth types (password/ldap/cloud) | In-process, unsandboxed native UDFs in graphd (enable_udf default false in code, true in shipped conf) | fbthrift binary RPC (3.x); gRPC (5.x drivers); HTTP gateway (stale) | Adequate when enable_authorize=true and enable_ssl=true; defaults are plaintext and auth off; client-cert verification not documented on 3.8 SSL page | Binary RPC with session/connection pools; measured p99 at 32 clients highest of seven (62.0 ms amd64) |
+| **ehgraph** | None: no UDF/procedures, fixed custom log storage, built-in bearer-token auth; embeddable as a Rust crate | No in-engine user code; embedded mode shares the host process | MCP JSON-RPC over HTTP; HTTP tools / POST /v1/cypher; Neo4j Query API v2 shape; Bolt 5.0/4.4 (optional) | No native TLS/mTLS on any listener; bearer tokens in plaintext; adequate only on loopback or behind a TLS proxy/mesh | Bolt binary and pipelined; HTTP/JSON request/response; Bolt ~40 ms stall (#33) fixed by PR #35; re-measured on `e53f879`: Bolt point read 0.12 ms p50 and single Cypher write 1.55 ms p50 (amd64, size S); Bolt at size M OOM-killed during single writes (§3.9) |
+| **Neo4j** | Java/JVM procedures and functions (JAR in plugins); Enterprise auth-plugin SPI; no pluggable storage, index or protocol backends | In-process in the server JVM, no sandbox; allowlist (default *) and 'unrestricted' opt-in only | Bolt (TCP/WebSocket, 7687); HTTP/HTTPS Query API (JSON); HTTP transactional API (deprecated) | Adequate when tls_level=REQUIRED, HTTP disabled, client_auth=REQUIRE where possible; concern: Bolt TLS off and plain HTTP on by default; Community has no RBAC | Binary PackStream with lazy streaming and driver pooling; HTTP/JSON slower (not measured); report: 0.31 ms point p50, 38,918 ops/s at 32 clients (probably client-limited) |
+| **Memgraph** | Query modules in C, C++, Python, Rust; external auth modules (Enterprise); three built-in storage modes; no pluggable storage or index backend | Query modules in-process, no sandbox (crash risk); auth modules out-of-process over pipes | Bolt 1/4.0/4.1/4.3/5.2 (TCP 7687); Bolt over WebSocket (plaintext only); Monitoring WebSocket (7444); Metrics HTTP (Enterprise) | Adequate when Bolt cert/key set (then plaintext refused), users created, monitoring port firewalled; concerns: plaintext and no auth by default, no Bolt mTLS, RBAC Enterprise-only | Binary Bolt, Neo4j drivers handle pooling/streaming; report: lowest arm64 point p50 (0.083 ms), 36,776 ops/s at 32 clients (amd64) |
+| **FalkorDB** | JavaScript UDFs (QuickJS, read-only); no pluggable storage, index or auth; host can load other Redis modules | UDFs in-process (embedded QuickJS, heap/stack caps); no sandbox statement; gate GRAPH.UDF via ACL | RESP (Redis/Valkey); Bolt: removed in 4.20.0; BOLT_PORT unused in 6.x (docs still say experimental) | Adequate when host runs TLS-only with tls-auth-clients yes, default user disabled, graph-scoped ACLs; concerns: plaintext and nopass default user, no LDAP/SSO | RESP with client pipelining; RESULTSET_SIZE cap 10,000 default; report: highest 32-client throughput (71,205 ops/s amd64) |
+| **NebulaGraph** | C++ .so UDFs (dlopen); fixed RocksDB storage; external Elasticsearch 7.x full-text; compiled-in auth types (password/ldap/cloud) | In-process, unsandboxed native UDFs in graphd (enable_udf default false in code, true in shipped conf) | fbthrift binary RPC (3.x); gRPC (5.x drivers); HTTP gateway (stale) | Adequate when enable_authorize=true and enable_ssl=true; defaults are plaintext and auth off; client-cert verification not documented on 3.8 SSL page | Binary RPC with session/connection pools; measured p99 at 32 clients highest of seven (63.6 ms amd64) |
 | **TigerGraph** | C++ query UDFs (admin-only install, source scanned); storage/index not pluggable; no custom auth plugin API | UDF process placement not documented; native code, no sandbox beyond source scan | REST++/GSQL over HTTP(S) via NGINX (14240/443); JDBC (over REST++) | Adequate on Enterprise/Savanna with auth + Nginx TLS (TLS 1.3 default); mTLS from 4.3.0, still RC (pyTigerGraph unsupported); Community has no TLS | HTTP/JSON; pyTigerGraph may be slower than direct REST; async client class; not benchmarked |
-| **JanusGraph** | Pluggable storage (Cassandra, ScyllaDB, HBase, Bigtable, BerkeleyDB JE) and index (Elasticsearch/OpenSearch, Solr, Lucene); TinkerPop Authenticator/Authorizer plugins; Groovy/Java extensions | In-process, unsandboxed by default: remote Groovy script execution; SimpleSandboxExtension optional and incomplete | Gremlin WebSocket (GraphBinary/GraphSON, 8182); Gremlin HTTP | Adequate with ssl.enabled=true (+needClientAuth), an authenticator, authorizer or sandbox; shipped config is plaintext, no auth, 0.0.0.0 | Binary GraphBinary over WebSocket with batched result streaming and client pools; measured 5,629 ops/s at 32 clients (amd64 M) |
-| **ArcadeDB** | UDFs in SQL/JS/openCypher/Java; Java server plugins (all wire protocols are plugins); no pluggable storage/index or auth backends documented | JS in-process but GraalVM-locked (no IO, no polyglot, needs updateSecurity); Java functions/plugins in-process, unsandboxed | HTTP/JSON; gRPC; Bolt v3-5.4; PostgreSQL wire; MongoDB wire; Redis RESP; MCP | Adequate when configured: >=26.12.1, unused plugins off, ssl.enabled, bolt/postgres ssl=REQUIRED, grpc/redis TLS on, ha.tls for Raft; all listeners plaintext by default, OPTIONAL modes leak credentials | Binary gRPC (HTTP/2 streaming) and Bolt available; report measured via HTTP/JSON (shortest path 0.53 ms p50 amd64) |
+| **JanusGraph** | Pluggable storage (Cassandra, ScyllaDB, HBase, Bigtable, BerkeleyDB JE) and index (Elasticsearch/OpenSearch, Solr, Lucene); TinkerPop Authenticator/Authorizer plugins; Groovy/Java extensions | In-process, unsandboxed by default: remote Groovy script execution; SimpleSandboxExtension optional and incomplete | Gremlin WebSocket (GraphBinary/GraphSON, 8182); Gremlin HTTP | Adequate with ssl.enabled=true (+needClientAuth), an authenticator, authorizer or sandbox; shipped config is plaintext, no auth, 0.0.0.0 | Binary GraphBinary over WebSocket with batched result streaming and client pools; measured 22,769 ops/s at 32 clients (amd64 M; 5,629 ops/s in the 2026-12-09 runs) |
+| **ArcadeDB** | UDFs in SQL/JS/openCypher/Java; Java server plugins (all wire protocols are plugins); no pluggable storage/index or auth backends documented | JS in-process but GraalVM-locked (no IO, no polyglot, needs updateSecurity); Java functions/plugins in-process, unsandboxed | HTTP/JSON; gRPC; Bolt v3-5.4; PostgreSQL wire; MongoDB wire; Redis RESP; MCP | Adequate when configured: >=26.12.1, unused plugins off, ssl.enabled, bolt/postgres ssl=REQUIRED, grpc/redis TLS on, ha.tls for Raft; all listeners plaintext by default, OPTIONAL modes leak credentials | Binary gRPC (HTTP/2 streaming) and Bolt available; report measured via HTTP/JSON (shortest path 0.63 ms p50 amd64) |
 | **Stardog** | Java SPARQL functions, aggregates, HTTP server services; SPARQL stored functions; JDBC drivers for virtual graphs; no pluggable storage/index/auth SPI documented | Java extensions loaded from server classpath, in-process, unsandboxed | HTTP (SPARQL protocol, admin, GraphQL; SNARL Java API over HTTP); BI Server MySQL wire protocol (off by default) | Adequate when configured: --require-ssl, BI server off or sslMode=REQUIRED, default admin/admin replaced; plaintext HTTP by default; client mTLS not documented | HTTP with streamed SPARQL results; no general-purpose binary protocol; not measured (licence) |
 | **GraphDB** | Java Plugin API, JavaScript SPARQL functions, connectors (Lucene/ChatGPT all editions; Elasticsearch/OpenSearch/Kafka EE); no pluggable storage or auth SPI documented | Java plugins loaded via service discovery into server (in-process, no sandbox documented); JS functions JVM-hosted, no sandbox documented | RDF4J REST / SPARQL 1.1 over HTTP; GraphQL over HTTP; JDBC (Calcite) over HTTP, read-only; MCP streamable HTTP; cluster Raft RPC/gRPC (7300) | Adequate when configured: >=11.5.2 with explicit graphdb.auth.token.secret, HTTPS on, security on, MCP anonymous access off; plaintext by default; X.509/mTLS Enterprise-only | HTTP only for clients with streamed SPARQL results; Free concurrency cap dominates; not measured (licence) |
 | **Amazon Neptune (Database and Analytics)** | None: no UDFs/procedures, no Gremlin lambdas or Groovy; storage, index and IAM auth fixed | No user code in engine (n/a) | Gremlin WebSocket (GraphBinary/GraphSON); Gremlin HTTPS REST; openCypher Bolt (TCP); openCypher HTTPS; SPARQL 1.1 HTTPS; Analytics ExecuteQuery HTTPS (openCypher only) | TLS-only (≥1.2, 1.3 from 1.3.2.0); adequate for production when IAM DB auth (SigV4) is enabled and access is VPC-restricted; no mTLS; IAM auth optional | Binary Bolt and GraphBinary over pooled long-lived connections; HTTPS/JSON per request; Bolt max 1,000 conns, 20-min idle close; Gremlin sessions 10 min; not measured |
@@ -989,9 +1052,10 @@ The right choice depends on four things:
    - It has one primary per instance; read replicas are planned but not built, and sharding is deferred [210][216].
    - It has no TLS on its listeners [212].
 
-   It is a candidate only for embedded or bounded topology workloads (for example cluster or network topology inside a platform). It is not a general-purpose replacement for any of the ranked products. Our own runs also surfaced two weaknesses:
-   - in the measured build, its Bolt path added about 40 ms per request because TCP_NODELAY was not set (noetl/ehgraph#33 [235]). PR #35 fixed this on `main` on 2026-12-10, after our runs; the project reports Bolt point-read p50 falling from about 41 ms to 0.10 ms. That figure is project-published and was not re-measured in this evaluation, and no release contains the fix yet [^ed-16][^ed-17][^ed-8];
-   - single Cypher writes are much slower than the `graph.upsert` tool endpoint; PR #35 does not address this [^ed-16].
+   It is a candidate only for embedded or bounded topology workloads (for example cluster or network topology inside a platform). It is not a general-purpose replacement for any of the ranked products. Our own runs surfaced three findings on its Bolt interface:
+   - in the 2026-12-09 build (`e709836`), its Bolt path added about 40 ms per request because TCP_NODELAY was not set (noetl/ehgraph#33 [235]). PR #35 fixed this on 2026-12-10, and the revision 6 rerun on `e53f879` confirms it: Bolt point-read p50 fell from 41.1 ms to 0.12 ms (amd64, size S). No release contains the fix yet [^r6-1][^r6-2][^ed-8];
+   - single Cypher writes, which were much slower than the `graph.upsert` tool endpoint in that build (250 ms p50 over Bolt at size S on amd64), took 1.55 ms p50 on `e53f879`, about as fast as `graph.upsert` (1.54 ms), after PRs #37 and #41 [^r6-3][^r6-6] (Section 3.9);
+   - at size M, the Bolt run was OOM-killed on both hosts under the 8 GiB container limit during single Cypher writes, while the HTTP run of the same build survived, so Bolt at M is unmeasured (Section 3.9).
 
 8. **Treat Spanner Graph as the leading desk-scored option, and prove it before committing.** It ranks first in the weighted scoring (78) and stays first under both sensitivity weightings (1.2). That lead comes from documented HA/DR (99.99% regional, up to 99.999% on Enterprise Plus) and automatic write scale-out, not from measurement [^sb-1][^sa-33]. Three caveats come with it:
    - **Hosting.** Managed Spanner runs only on Google Cloud. Spanner Omni covers other clouds and on-premises, but has no SLA, no built-in encryption at rest, fewer graph features (no scale-up graph algorithms) and Commercial pricing by quote [^sa-7][^sa-5].
@@ -1006,17 +1070,17 @@ The right choice depends on four things:
 - **Durability defaults differ.** ehgraph, Neo4j and JanusGraph (BerkeleyDB JE default SYNC) make each commit durable before acknowledging it; Memgraph, FalkorDB, NebulaGraph and ArcadeDB do not sync every write to disk by default. Write-latency results are therefore not like-for-like (see the callout in Section 3.3).
 - **TigerGraph's audited LDBC figures** appear only in Section 5.1.1. They are not part of these charts and tables, and they are not comparable with them.
 
-All figures below are **our own measurements** (Section 3). Each cell shows **amd64 / arm64**, for the M dataset (100,009 nodes, 999,954 edges). Latencies are client-side medians in milliseconds, measured through a Python client and including the driver and loopback network. Throughput is 1-hop queries per second from 32 concurrent client processes. MiB = 2^20 bytes. Every engine in this table passed every correctness check on both hosts and at both sizes.
+All figures below are **our own measurements** from the revision 6 rerun of 2026-12-13 (Section 3; Section 3.12 compares them with the 2026-12-09 runs). Each cell shows **amd64 / arm64**, for the M dataset (100,009 nodes, 999,954 edges). Latencies are client-side medians in milliseconds, measured through a Python client and including the driver and loopback network. Throughput is 1-hop queries per second from 32 concurrent client processes. MiB = 2^20 bytes. Every engine in this table passed every correctness check on both hosts and at both sizes.
 
 | Engine (size M) | Bulk load (elements/s) | Single write p50 (ms) † | Point read p50 (ms) | 1-hop p50 (ms) | 3-hop p50 (ms) | Shortest path p50 (ms) | 1-hop ops/s, 32 clients | RSS after load (MiB) | Disk after load (MiB) |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| ehgraph (HTTP) | 81,209 / 39,552 | 1.47 / 14.5 | 0.23 / 0.89 | 0.26 / 0.99 | 9.63 / 13.1 | 21.2 / 25.0 | 37,299 / 33,165 | 4,080 / 4,129 | 297 / 297 |
-| Neo4j CE | 52,676 / 34,688 | 0.80 / 3.62 | 0.30 / 1.59 | 0.37 / 2.25 | 1.21 / 4.40 | 0.54 / 2.54 | 36,043 / 29,224 | 3,824 / 3,804 | 900 / 900 |
-| Memgraph | 88,160 / 69,614 | 0.12 / 0.34 | 0.11 / 0.084 | 0.16 / 0.52 | 1.41 / 2.32 | 96.2 / 143 | 36,903 / 43,494 | 811 / 754 | 141 / 141 |
-| FalkorDB | 35,091 / 28,353 | 0.11 / 1.50 | 0.068 / 0.95 | 0.089 / 1.16 | 2.00 / 2.31 | 28.2 / 7.38 | 75,501 / 52,737 | 164 / 484 | 0.00 / 0.00 |
-| ArcadeDB | 83,060 / 84,098 | 0.49 / 1.31 | 0.32 / 1.06 | 0.42 / 1.16 | 1.75 / 2.95 | 0.53 / 1.40 | 34,334 / 29,493 | 135 / 135 | 78.3 / 95.9 |
-| NebulaGraph | 208,408 / 133,415 | 0.30 / 3.48 | 0.25 / 2.04 | 0.33 / 2.27 | 5.05 / 12.9 | 2.59 / 6.67 | 15,764 / 14,524 | 320 / 344 | 172 / 173 |
-| JanusGraph | 27,687 / 23,760 | 0.91 / 7.51 | 0.39 / 2.58 | 0.48 / 2.89 | 11.3 / 19.2 | 3,987 / 3,678 | 5,629 / 13,828 | 5,470 / 5,665 | 103 / 111 |
+| ehgraph (HTTP) | 91,709 / 45,179 | 1.55 / 12.0 | 0.23 / 0.90 | 0.27 / 0.96 | 9.10 / 12.6 | 20.8 / 23.9 | 37,378 / 33,221 | 4,119 / 4,125 | 297 / 297 |
+| Neo4j CE | 53,208 / 42,898 | 0.80 / 4.77 | 0.31 / 1.69 | 0.37 / 1.79 | 1.19 / 2.88 | 0.57 / 1.82 | 38,918 / 29,257 | 3,833 / 3,818 | 900 / 900 |
+| Memgraph | 90,215 / 65,419 | 0.12 / 0.21 | 0.11 / 0.083 | 0.16 / 0.58 | 1.47 / 2.57 | 96.6 / 121 | 36,776 / 43,430 | 800 / 770 | 141 / 141 |
+| FalkorDB | 35,295 / 27,970 | 0.10 / 0.99 | 0.067 / 0.85 | 0.097 / 0.99 | 0.96 / 2.26 | 5.70 / 7.61 | 71,205 / 52,524 | 153 / 543 | 0.00 / 0.00 |
+| ArcadeDB | 83,031 / 82,324 | 0.50 / 1.51 | 0.31 / 1.28 | 0.51 / 1.51 | 1.70 / 3.08 | 0.63 / 1.44 | 35,109 / 29,861 | 133 / 135 | 78.3 / 133 |
+| NebulaGraph | 200,383 / 131,292 | 0.29 / 3.43 | 0.27 / 2.12 | 0.35 / 2.25 | 5.45 / 13.2 | 2.58 / 6.91 | 15,222 / 14,500 | 313 / 331 | 172 / 172 |
+| JanusGraph | 27,925 / 23,764 | 0.97 / 7.98 | 0.35 / 2.79 | 0.51 / 2.79 | 10.4 / 19.1 | 2,913 / 3,513 | 22,769 / 13,662 | 5,528 / 5,639 | 113 / 104 |
 
 † **Write latency is not like-for-like.** ehgraph and Neo4j make each commit durable before acknowledging it. JanusGraph's BerkeleyDB JE backend keeps JE's default SYNC policy (log flushed on commit) [^vg1-16][^vg1-17]. Memgraph, FalkorDB, NebulaGraph and ArcadeDB (`arcadedb.txWalFlush` defaults to 0, no flush at commit) [^vg1-15] do not sync each write to disk by default. See the callout in Section 3.3.
 
@@ -1028,29 +1092,30 @@ At the smaller S dataset (10,009 nodes, 99,954 edges), same layout (amd64 / arm6
 
 | Engine (size S) | Bulk load (elements/s) | Point read p50 (ms) | 1-hop p50 (ms) | 3-hop p50 (ms) | Shortest path p50 (ms) | 1-hop ops/s, 32 clients | RSS after load (MiB) |
 |---|---:|---:|---:|---:|---:|---:|---:|
-| ehgraph (HTTP) | 67,707 / 43,668 | 0.24 / 0.91 | 0.28 / 1.02 | 6.59 / 8.85 | 1.42 / 3.21 | 30,726 / 33,195 | 414 / 442 |
-| Neo4j CE | 38,148 / 28,806 | 0.39 / 1.40 | 0.41 / 1.47 | 0.60 / 2.58 | 0.39 / 1.57 | 36,143 / 29,441 | 3,716 / 3,694 |
-| Memgraph | 86,181 / 87,412 | 0.11 / 0.083 | 0.16 / 0.28 | 0.91 / 1.59 | 4.91 / 7.51 | 33,207 / 44,698 | 700 / 657 |
-| FalkorDB | 37,019 / 28,844 | 0.078 / 1.07 | 0.10 / 1.41 | 0.59 / 2.14 | 1.38 / 2.60 | 50,962 / 54,274 | 163 / 158 |
-| ArcadeDB | 48,431 / 56,753 | 0.45 / 1.04 | 0.52 / 1.14 | 2.24 / 2.86 | 0.55 / 1.41 | 31,769 / 30,093 | 129 / 129 |
-| NebulaGraph | 74,416 / 66,046 | 0.25 / 2.05 | 0.31 / 2.14 | 3.46 / 10.4 | 0.96 / 4.39 | 16,170 / 15,054 | 120 / 155 |
-| JanusGraph | 20,332 / 17,031 | 0.40 / 2.37 | 0.49 / 2.82 | 6.70 / 14.4 | 192 / 266 | 25,501 / 14,505 | 5,413 / 5,540 |
+| ehgraph (HTTP) | 112,201 / 44,161 | 0.22 / 0.92 | 0.24 / 1.04 | 5.62 / 8.81 | 1.53 / 3.08 | 37,460 / 33,041 | 413 / 416 |
+| Neo4j CE | 37,280 / 35,153 | 0.40 / 1.55 | 0.37 / 1.84 | 0.65 / 2.55 | 0.49 / 1.84 | 39,028 / 29,289 | 3,707 / 3,700 |
+| Memgraph | 90,600 / 83,315 | 0.11 / 0.087 | 0.15 / 0.43 | 0.75 / 1.49 | 4.67 / 6.86 | 38,872 / 43,937 | 727 / 647 |
+| FalkorDB | 38,588 / 30,732 | 0.063 / 0.94 | 0.092 / 1.08 | 0.75 / 2.25 | 1.30 / 2.83 | 73,976 / 54,543 | 163 / 158 |
+| ArcadeDB | 55,298 / 53,823 | 0.44 / 0.89 | 0.45 / 1.08 | 1.77 / 3.03 | 0.46 / 1.31 | 35,577 / 30,076 | 133 / 124 |
+| NebulaGraph | 20,045 / 63,447 | 0.24 / 2.06 | 0.24 / 2.20 | 3.51 / 10.0 | 0.91 / 3.77 | 15,932 / 15,099 | 120 / 158 |
+| JanusGraph | 20,388 / 18,044 | 0.34 / 2.50 | 0.50 / 2.86 | 6.95 / 14.2 | 195 / 268 | 26,102 / 15,057 | 5,376 / 5,530 |
 
 **Takeaways:**
 
-1. **Every engine returned correct answers.** All seven engines passed every check through their main interface: exact counts, id sets, path lengths and PageRank scores, on both hosts and at both sizes. The only incomplete run is ehgraph over Bolt, where 8 shortest-path queries failed (Section 3.9).
+1. **Every engine returned correct answers.** All seven engines passed every check through their main interface: exact counts, id sets, path lengths and PageRank scores, on both hosts and at both sizes, in both the 2026-12-09 runs and the rerun. The only incomplete or failed runs are ehgraph over Bolt: at size S, 8 shortest-path queries failed; at size M, the container was OOM-killed during the single-write workload on both hosts (Section 3.9).
 2. **FalkorDB and Memgraph lead on simple reads; Neo4j and ArcadeDB lead on shortest path.**
-   - On amd64 at size M, FalkorDB had the lowest point-read and 1-hop medians (0.068 ms and 0.089 ms). It also had the highest 32-client throughput on both hosts (75,501 and 52,737 ops/s).
-   - ArcadeDB and Neo4j answered shortest-path queries in about half a millisecond at the median on amd64 (0.53 ms and 0.54 ms). Memgraph took 96.2 ms and JanusGraph 3,987 ms for the same queries.
-   - NebulaGraph loaded fastest on both hosts (208,408 and 133,415 elements/s). Its 1-hop throughput fell from 8 to 32 clients on amd64 (19,477 to 15,764 ops/s).
+   - On amd64 at size M, FalkorDB had the lowest point-read and 1-hop medians (0.067 ms and 0.097 ms), and in the rerun also the lowest 3-hop median (0.96 ms, against 1.19 ms for Neo4j). It also had the highest 32-client throughput on both hosts (71,205 and 52,524 ops/s).
+   - Neo4j and ArcadeDB answered shortest-path queries in well under a millisecond at the median on amd64 (0.57 ms and 0.63 ms). Memgraph took 96.6 ms and JanusGraph 2,913 ms for the same queries.
+   - NebulaGraph loaded fastest on both hosts (200,383 and 131,292 elements/s). Its 1-hop throughput fell from 8 to 32 clients on amd64 (19,580 to 15,222 ops/s).
 3. **ehgraph is competitive on point reads, 1-hop reads and 32-client throughput. It is weak on deep traversals, single writes and memory.**
-   - Point-read and 1-hop medians placed it third of seven on amd64 and second on arm64.
-   - Its 32-client 1-hop throughput was second on amd64 (37,299 ops/s) and third on arm64 (33,165 ops/s).
-   - Its 3-hop and shortest-path medians were well behind Neo4j and ArcadeDB (at M on amd64: 9.63 ms and 21.2 ms, against 1.21 ms and 0.54 ms for Neo4j).
-   - It had the slowest single writes of the seven (1.47 ms amd64, 14.5 ms arm64). It fsyncs every write; Neo4j also syncs every commit and took 0.80 ms and 3.62 ms.
-   - It held 4,080 MiB resident after loading M, against 811 MiB for Memgraph and 164 MiB for FalkorDB.
-4. **The arm64 host was slower for single-client work.** The 1-hop median was higher on arm64 than on amd64 for every engine. The gap narrows at 32 clients, where Memgraph and JanusGraph were faster on arm64. Because the effect appears for every engine, it reflects the host and client setup rather than any one engine; our data does not isolate its cause (Section 3.7).
-5. **Some numbers need context before use.** Write latencies reflect different durability guarantees. PageRank times reflect different stopping rules. Throughput at 32 clients is close to the client's own CPU limit for several engines (Section 3.10).
+   - Point-read and 1-hop medians placed it third of seven on amd64. On arm64 its 1-hop median was second and its point-read median third (0.90 ms, behind Memgraph and FalkorDB).
+   - Its 32-client 1-hop throughput was third on both hosts (37,378 and 33,221 ops/s).
+   - Its 3-hop and shortest-path medians were well behind Neo4j and ArcadeDB (at M on amd64: 9.10 ms and 20.8 ms, against 1.19 ms and 0.57 ms for Neo4j).
+   - It had the slowest single writes of the seven (1.55 ms amd64, 12.0 ms arm64). It fsyncs every write; Neo4j and JanusGraph also make every commit durable and took 0.80 / 4.77 ms and 0.97 / 7.98 ms.
+   - It held 4,119 MiB resident after loading M, against 800 MiB for Memgraph and 153 MiB for FalkorDB.
+   - Over Bolt, the `e53f879` build fixed the earlier ~40 ms stall: at size S on amd64, point reads took 0.12 ms and single Cypher writes 1.55 ms (41.1 ms and 250 ms on the 2026-12-09 build). At size M the Bolt run was OOM-killed (Section 3.9).
+4. **The arm64 host was slower for single-client work.** The 1-hop median was higher on arm64 than on amd64 for every engine. The gap narrows at 32 clients, where Memgraph was faster on arm64 (JanusGraph was too in the 2026-12-09 runs, but not in the rerun). Because the effect appears for every engine, it reflects the host and client setup rather than any one engine; our data does not isolate its cause (Section 3.7).
+5. **Some numbers need context before use.** Write latencies reflect different durability guarantees. PageRank times reflect different stopping rules. Throughput at 32 clients is close to the client's own CPU limit for several engines (Section 3.10). Some engines with unchanged images moved materially between the 2026-12-09 runs and the rerun (for example FalkorDB's amd64 M shortest path, 28.2 → 5.70 ms), so treat single-run differences with caution (Section 3.12).
 
 ![Size M, amd64 versus arm64: load throughput, 1-hop p50, 3-hop p50 and 32-client 1-hop throughput per engine](images/graph-db-eval/compare-M-amd64-vs-arm64.png)
 
@@ -1091,7 +1156,7 @@ On scores, managed Spanner Graph leads (78), followed by Neptune (72) and Neo4j 
 | Lowest published-price managed option that passes F1 (transactions) | **Managed Spanner Enterprise regional**, after PoC sizing | $161k R1 / $476k R2, under assumption A12 (1.7) |
 | An embedded or local control-plane topology store inside a platform | **ehgraph** behind a TLS/mTLS (PQC-capable) proxy | Single node, no native TLS [^ops42][^sec99] |
 
-**ehgraph positioning.** ehgraph fits as an embedded or local control-plane topology store, for example cluster or network topology inside a platform component. Its design point is about 10^6 elements held in memory [^ops43]. It has no replica, election or sharding [^ops42] and no native TLS [^sec99]. Use it only on loopback or behind a TLS/mTLS proxy, and feed it from the same CDC/event projection as the primary graph. It is not a primary enterprise HA store, and it fails R1/S1 in the 1.2 scoring.
+**ehgraph positioning.** ehgraph fits as an embedded or local control-plane topology store, for example cluster or network topology inside a platform component. Its design point is about 10^6 elements held in memory [^ops43]. It has no replica, election or sharding [^ops42] and no native TLS [^sec99]. Use it only on loopback or behind a TLS/mTLS proxy, and feed it from the same CDC/event projection as the primary graph. It is not a primary enterprise HA store, and it fails R1/S1 in the 1.2 scoring. The revision 6 rerun does not change this: its Bolt interface, fixed by PR #35, was fast at size S, but at size M the Bolt run was OOM-killed under the 8 GiB container limit during single Cypher writes (Section 3.9), so memory headroom and write behaviour at the target size must be validated before relying on it.
 
 #### Core architecture principles
 
@@ -1183,11 +1248,11 @@ The evaluation scope included an initial shortlist ranking with two scores per p
 | 9 | Azure Cosmos DB for Apache Gremlin | 50 | 50 |
 | 10 | Amazon Neptune | 47 | 47 |
 | 11 | GraphDB (Graphwise, formerly Ontotext) | 41 | 46 |
-| — | Google Cloud Spanner Graph (managed Spanner and Spanner Omni) — added in revision 5 at the owner's request; not part of the initial shortlist ranking | — | — |
+| — | Google Cloud Spanner Graph (managed Spanner and Spanner Omni) — added in revision 5 when the evaluation scope was extended; not part of the initial shortlist ranking | — | — |
 
 We also included **ehgraph** ("Event Horizon Graph"), an open-source Rust labeled-property-graph "topology database" [209]. All facts about ehgraph come from its source repository and project wiki [209]–[219].
 
-Revision 5 added **Google Cloud Spanner Graph** (managed on Google Cloud, and self-managed as Spanner Omni) at the owner's request. It is not part of the initial shortlist ranking. With it, the report covers 13 products: 12 candidates plus ehgraph. Spanner Graph is covered by desk research only (Section 5.13).
+Revision 5 added **Google Cloud Spanner Graph** (managed on Google Cloud, and self-managed as Spanner Omni) when the evaluation scope was extended. It is not part of the initial shortlist ranking. With it, the report covers 13 products: 12 candidates plus ehgraph. Spanner Graph is covered by desk research only (Section 5.13).
 
 ### 2.2 Versions reviewed
 
@@ -1216,13 +1281,13 @@ These were the latest versions identified during desk research (December 2026):
 | Free edition's licence prohibits benchmarking or publishing results | TigerGraph Community, GraphDB Free | **Desk research only; not run.** See Section 2.4. For TigerGraph we report LDBC-audited results published by LDBC (Section 5.1.1); we did not measure them. |
 | Free licence is evaluation-only and registration-gated | Stardog | **Desk research only; not run.** See Section 2.4. |
 | Managed-only services | Azure Cosmos DB for Apache Gremlin, Amazon Neptune | **Desk research only.** There is no self-hostable build. AWS documents Neptune only as a "fully managed" service, with no downloadable or local version [^vg1-18]. The Cosmos DB emulator supports Gremlin only in its Windows version (`/EnableGremlinEndpoint`); the Docker (Linux or Windows) emulator does not [^vg1-19][182]. |
-| Added in revision 5 at the owner's request | Google Cloud Spanner Graph (managed Spanner and Spanner Omni) | **Desk research only; no cloud deploys and no Omni install.** Managed Spanner Graph requires a paid Enterprise or Enterprise Plus instance on Google Cloud [^sb-2]. Publishing managed results is conditional under Service Specific Terms §7 [^sa-10]. Whether that clause applies to Omni is not documented [^sa-10]. Omni Linux servers are documented on x86-64 only [^sa-4]. |
+| Added in revision 5 when the evaluation scope was extended | Google Cloud Spanner Graph (managed Spanner and Spanner Omni) | **Desk research only; no cloud deploys and no Omni install.** Managed Spanner Graph requires a paid Enterprise or Enterprise Plus instance on Google Cloud [^sb-2]. Publishing managed results is conditional under Service Specific Terms §7 [^sa-10]. Whether that clause applies to Omni is not documented [^sa-10]. Omni Linux servers are documented on x86-64 only [^sa-4]. |
 
 **Measured versions:**
 
 | Product | Version run |
 |---|---|
-| ehgraph | 0.1.0 [209]. HTTP tools / Cypher endpoint measured; Bolt listener measured and reported separately |
+| ehgraph | 0.1.0 [209], image `e53f879` in the revision 6 rerun (`e709836` in the 2026-12-09 runs). HTTP tools / Cypher endpoint measured; Bolt listener measured and reported separately (its size-M run was OOM-killed) |
 | Neo4j Community | 5.26.35 (5.26 LTS line) |
 | Memgraph (MAGE image) | 3.9.0 |
 | FalkorDB | v4.22.6 |
@@ -1295,9 +1360,9 @@ The following graph products were **not evaluated** (no desk research, no measur
 
 ## 3. Measured results
 
-This section reports our own benchmark runs. Every number comes from the per-run result files produced by the benchmark harness [236]. TigerGraph's published, audited LDBC results are a separate thing: they are in Section 5.1.1, were not measured by us, and are not comparable with anything in this section.
+This section reports our own benchmark runs. Every number comes from the per-run result files produced by the benchmark harness [236][^r6-8]. TigerGraph's published, audited LDBC results are a separate thing: they are in Section 5.1.1, were not measured by us, and are not comparable with anything in this section.
 
-**When the measurements ran.** All runs took place on 2026-12-09 from 22:13 to 23:03 PST (2026-12-10 06:13–07:03 UTC). The result folder is named by the local date, `results-2026-12-09` [236]; dates elsewhere in this report that refer to 10 December 2026 use UTC.
+**When the measurements ran.** Revision 6 reports a fresh rerun of the full benchmark on 2026-12-13, from 22:48 to 23:33 PST (2026-12-14 06:48–07:33 UTC): amd64 from 22:48 to 23:25 PST and arm64 from 22:50 to 23:33 PST. The result folder is named by the local date, `results-2026-12-13` [^r6-8]. The harness is unchanged since the commit of the previous result set. Hosts, limits, client image, driver versions and the pinned image digests of every engine except ehgraph are identical to the previous runs, which took place on 2026-12-09 from 22:13 to 23:03 PST (2026-12-10 06:13–07:03 UTC; folder `results-2026-12-09`) [236] and were used by revisions 1–5.1. Section 3.12 compares the two runs. Dates elsewhere in this report that refer to 10 or 14 December 2026 in connection with a run use UTC.
 
 ### 3.1 Test environment and method
 
@@ -1312,6 +1377,7 @@ This section reports our own benchmark runs. Every number comes from the per-run
 
 - Databases ran one at a time, each in rootless podman with a limit of **8 CPUs and 8 GiB of memory** and no swap. The CPU limit is a CFS quota, so engines that size thread pools from the visible core count still see every host core [236].
 - The benchmark client ran in a Python 3.12.16 container on the **same host**, with host networking. Driver versions: neo4j 5.28.8, FalkorDB 1.8.2, redis 8.2.0, nebula3-python 3.8.3, gremlinpython 3.8.2, requests 2.34.2, aiohttp 3.14.5.
+- In the revision 6 rerun, the amd64 runs ran under `nice -n 10`.
 - Each engine kept its default settings except ports, listen addresses, memory sizing, and what the benchmark needed (for example FalkorDB's 1-second query timeout and 10,000-row result cap were lifted). The full list is in the harness README [236].
 
 **Datasets.** A generated power-law social graph (preferential attachment, seed 42). `Person {id, name, age, city}` nodes and `KNOWS {since}` edges. Each size includes a 9-node probe chain used to test the shortest-path depth cap and "no path" cases.
@@ -1336,7 +1402,7 @@ This section reports our own benchmark runs. Every number comes from the per-run
 | Concurrency: 1, 8 and 32 client processes running 1-hop, 3 s warm-up + 20 s each | – | result size per op |
 | Footprint after load: cgroup anonymous RSS and data-volume size | – | – |
 
-3-hop and shortest path run 100 operations each, so their p99 is in effect the maximum. Timed-out operations would be counted at the timeout value; none occurred in the runs reported here.
+3-hop and shortest path run 100 operations each, so their p99 is in effect the maximum. Timed-out operations would be counted at the timeout value; none occurred in the runs reported here (the failed ehgraph-over-Bolt runs at size M recorded connection errors, not timeouts; Section 3.9).
 
 **Interfaces.**
 
@@ -1353,7 +1419,7 @@ The exact query text for every engine is stored in each result file [236].
 
 | Engine | Version reported by the database | Image (pinned tag) | Digest(s) as resolved on the host |
 |---|---|---|---|
-| ehgraph (HTTP) | ehgraph (ehgraph-gdbe) [ehgraph 0.1.0] | `ghcr.io/noetl/ehgraph:e709836` | amd64 `sha256:eb82430ada8aeb716acb6eab5253d8fc1a420c39434aa07a9d75510aa7991f41`<br>arm64 `sha256:ca6e4a78859ffbcb6ab20a1e624e4df31c635a64cc25e8d6dedb4e6371157b76` |
+| ehgraph (HTTP) | ehgraph (ehgraph-gdbe) [ehgraph 0.1.0] | `ghcr.io/noetl/ehgraph:e53f879` | Recorded by the harness: amd64 `sha256:8c3eefab311802f3f2f6445af15ecbde43267cd706f3fc9cfe179a1bb6b6bec7`<br>arm64 `sha256:33e78283cea10eea26c48a91f8aaa2baea303ed7911f00cc4ff33fa41ce95195` (the multi-arch index)<br>Registry: index `sha256:33e78283cea10eea26c48a91f8aaa2baea303ed7911f00cc4ff33fa41ce95195`; amd64 child manifest `sha256:b264b98d7e904af3f45f7025d7d465b953297835b3fcf686d4b12dddb6ff8447` (local image id 783ab624435f); arm64 child manifest `sha256:ee7f76e32ee3f6fbf22a6e7c61c0a8785a685757ea7bcbab6bddf8c59086e334` (local image id 5cf7bad92883) |
 | Neo4j CE | Neo4j Kernel 5.26.35 community | `docker.io/library/neo4j:5.26.35-community` | `sha256:11840c0d05d796e092205eea604aec64d447e3f259fb7bde105d0adc14c8dd4f` (both hosts) |
 | Memgraph | Memgraph 3.9.0 | `docker.io/memgraph/memgraph-mage:3.9.0` | `sha256:23a7c9080ce311a477c47ddee43759560f0a0154bee344c8ade1f1c1963a0c4a` (both hosts) |
 | FalkorDB | FalkorDB 4.22.6 | `docker.io/falkordb/falkordb:v4.22.6` | `sha256:b5aa1d93245caaa5cf084b087b07718a681d8d47f87f99a4bf63838c0fdf06f4` (both hosts) |
@@ -1361,7 +1427,7 @@ The exact query text for every engine is stored in each result file [236].
 | NebulaGraph | nebula-graphd version 3.8.0 (Git 7458486) | `docker.io/vesoft/nebula-metad:v3.8.0`<br>`docker.io/vesoft/nebula-storaged:v3.8.0`<br>`docker.io/vesoft/nebula-graphd:v3.8.0` | `sha256:ab687bd32d3e441d436842b41427ba0961a5e169c46997ef03fa4dcfd5388b35` (both hosts)<br>`sha256:7142642ee69001a5b5c50520196538d58bb2ec3930707c067cb4c4e2be3890f9` (both hosts)<br>`sha256:1040573cc684ea6cc5e673b667422e9abab607c9d553c2c17c7bac6ad8a74e05` (both hosts) |
 | JanusGraph | JanusGraph 1.2.0 / TinkerPop 3.8.2 | `docker.io/janusgraph/janusgraph:1.2.0` | `sha256:de20eecf766f639ed31c5c3d6c18e0f82669b83d9ec91f477935643eb7ea2b65` (both hosts) |
 
-The ehgraph image is multi-architecture, so its platform-specific digest differs by host. ehgraph's Bolt run (Section 3.9) used the same image as its HTTP run.
+The ehgraph image is multi-architecture, so its platform-specific digest differs by host; the harness records the digest as resolved locally, which on arm64 is the index digest. ehgraph's Bolt runs (Section 3.9) used the same image as its HTTP runs. The digests of the six other engines are identical to the 2026-12-09 runs (checked in the result files). The 2026-12-09 runs used `ghcr.io/noetl/ehgraph:e709836` (amd64 `sha256:eb82430ada8aeb716acb6eab5253d8fc1a420c39434aa07a9d75510aa7991f41`, arm64 `sha256:ca6e4a78859ffbcb6ab20a1e624e4df31c635a64cc25e8d6dedb4e6371157b76`). Both builds report version 0.1.0; the ehgraph changes between them are listed in Section 0.
 
 ### 3.3 Durability defaults
 
@@ -1382,7 +1448,7 @@ The ehgraph image is multi-architecture, so its platform-specific digest differs
 >
 > **Checked after the runs:** ArcadeDB and JanusGraph (BerkeleyDB JE) also ran with their defaults [236]. ArcadeDB's `arcadedb.txWalFlush` defaults to 0 (no WAL flush at commit) [^vg1-15]. JanusGraph sets no BerkeleyDB JE durability, so JE's default SYNC policy (log flushed on commit) applies [^vg1-16][^vg1-17].
 >
-> **FalkorDB disk = 0 MiB.** The FalkorDB data volume measured 0.00 MiB after load at both sizes on both hosts. No RDB snapshot had been written at measurement time, and AOF was off. The figure is **not** FalkorDB's on-disk footprint, and FalkorDB had no durable copy of the data at that point.
+> **FalkorDB disk = 0 MiB.** The FalkorDB data volume measured 0.00 MiB after load at both sizes on both hosts, in both the 2026-12-09 runs and the rerun. No RDB snapshot had been written at measurement time, and AOF was off. The figure is **not** FalkorDB's on-disk footprint, and FalkorDB had no durable copy of the data at that point.
 >
 > Before using any write figure for sizing or SLOs, re-measure with the durability and replication settings you will run in production.
 
@@ -1391,39 +1457,39 @@ The ehgraph image is multi-architecture, so its platform-specific digest differs
 | Engine | amd64 S | amd64 M | arm64 S | arm64 M |
 |---|---|---|---|---|
 | ehgraph (HTTP), Neo4j CE, Memgraph, FalkorDB, ArcadeDB, NebulaGraph, JanusGraph | pass | pass | pass | pass |
-| ehgraph over Bolt | incomplete: 8 shortest-path errors | not run | incomplete: 8 shortest-path errors | not run |
+| ehgraph over Bolt | incomplete: 8 shortest-path errors | failed: container OOM-killed during the single-write workload | incomplete: 8 shortest-path errors | failed: container OOM-killed during the single-write workload |
 
-"Pass" means every planned operation ran with no error, timeout or budget abort, and every answer matched the ground truth.
+"Pass" means every planned operation ran with no error, timeout or budget abort, and every answer matched the ground truth. The ehgraph-over-Bolt M runs are marked FAIL/incomplete by the harness; their partial results (the single-write latencies and every later workload) are not used in any table, chart or text of this report; only the bulk load and the RSS after load, which completed before the writes began, are shown (Section 3.9).
 
 ### 3.5 Per-workload results
 
-Latency cells show **p50 / p99 in ms**. Throughput is in elements or operations per second. ‡ ehgraph over Bolt is affected by a defect in the measured build, fixed upstream after our runs but not re-measured (Section 3.9), and was run at size S only.
+Latency cells show **p50 / p99 in ms**. Throughput is in elements or operations per second. ‡ ehgraph over Bolt is reported separately (Section 3.9). It ran on the same `e53f879` image, which includes the Bolt `TCP_NODELAY` fix. At size M its container was OOM-killed on both hosts during the single-write workload, so no M result is reported ("OOM-killed").
 
 **Bulk load (elements/s, higher is better)**
 
 | Engine | amd64 M | arm64 M | amd64 S | arm64 S |
 |---|---:|---:|---:|---:|
-| ehgraph (HTTP) | 81,209 | 39,552 | 67,707 | 43,668 |
-| Neo4j CE | 52,676 | 34,688 | 38,148 | 28,806 |
-| Memgraph | 88,160 | 69,614 | 86,181 | 87,412 |
-| FalkorDB | 35,091 | 28,353 | 37,019 | 28,844 |
-| ArcadeDB | 83,060 | 84,098 | 48,431 | 56,753 |
-| NebulaGraph | 208,408 | 133,415 | 74,416 | 66,046 |
-| JanusGraph | 27,687 | 23,760 | 20,332 | 17,031 |
-| ehgraph over Bolt ‡ | not run | not run | 69,593 | 43,828 |
+| ehgraph (HTTP) | 91,709 | 45,179 | 112,201 | 44,161 |
+| Neo4j CE | 53,208 | 42,898 | 37,280 | 35,153 |
+| Memgraph | 90,215 | 65,419 | 90,600 | 83,315 |
+| FalkorDB | 35,295 | 27,970 | 38,588 | 30,732 |
+| ArcadeDB | 83,031 | 82,324 | 55,298 | 53,823 |
+| NebulaGraph | 200,383 | 131,292 | 20,045 | 63,447 |
+| JanusGraph | 27,925 | 23,764 | 20,388 | 18,044 |
+| ehgraph over Bolt ‡ | OOM-killed | OOM-killed | 114,534 | 48,941 |
 
 **Single write (ms, p50 / p99, lower is better). Default durability differs (Section 3.3).**
 
 | Engine | amd64 M | arm64 M | amd64 S | arm64 S |
 |---|---:|---:|---:|---:|
-| ehgraph (HTTP) | 1.47 / 2.07 | 14.5 / 19.1 | 1.60 / 2.49 | 14.1 / 19.4 |
-| Neo4j CE | 0.80 / 1.80 | 3.62 / 9.08 | 1.01 / 2.72 | 4.75 / 9.65 |
-| Memgraph | 0.12 / 0.30 | 0.34 / 1.01 | 0.13 / 0.99 | 0.10 / 0.76 |
-| FalkorDB | 0.11 / 0.29 | 1.50 / 2.92 | 0.11 / 0.43 | 0.81 / 1.90 |
-| ArcadeDB | 0.49 / 1.08 | 1.31 / 2.75 | 0.72 / 1.27 | 1.46 / 2.76 |
-| NebulaGraph | 0.30 / 0.51 | 3.48 / 5.85 | 0.30 / 0.51 | 3.41 / 6.36 |
-| JanusGraph | 0.91 / 1.77 | 7.51 / 10.2 | 1.26 / 3.12 | 7.15 / 9.30 |
-| ehgraph over Bolt ‡ | not run | not run | 250 / 715 | 271 / 282 |
+| ehgraph (HTTP) | 1.55 / 2.19 | 12.0 / 15.9 | 1.54 / 2.21 | 16.4 / 19.8 |
+| Neo4j CE | 0.80 / 1.53 | 4.77 / 9.59 | 0.99 / 2.96 | 6.33 / 11.5 |
+| Memgraph | 0.12 / 0.37 | 0.21 / 0.89 | 0.12 / 0.80 | 0.10 / 0.81 |
+| FalkorDB | 0.10 / 0.32 | 0.99 / 2.20 | 0.093 / 0.32 | 0.95 / 2.09 |
+| ArcadeDB | 0.50 / 1.04 | 1.51 / 3.17 | 0.66 / 1.15 | 1.57 / 2.61 |
+| NebulaGraph | 0.29 / 0.59 | 3.43 / 5.63 | 0.29 / 0.52 | 3.54 / 5.81 |
+| JanusGraph | 0.97 / 2.07 | 7.98 / 10.3 | 1.26 / 2.95 | 7.82 / 10.6 |
+| ehgraph over Bolt ‡ | OOM-killed | OOM-killed | 1.55 / 2.79 | 12.9 / 17.9 |
 
 ehgraph (HTTP) writes go through the `graph.upsert` tool. ehgraph over Bolt sends a Cypher `MATCH … CREATE`.
 
@@ -1431,66 +1497,66 @@ ehgraph (HTTP) writes go through the `graph.upsert` tool. ehgraph over Bolt send
 
 | Engine | amd64 M | arm64 M | amd64 S | arm64 S |
 |---|---:|---:|---:|---:|
-| ehgraph (HTTP) | 0.23 / 0.29 | 0.89 / 1.89 | 0.24 / 0.41 | 0.91 / 1.81 |
-| Neo4j CE | 0.30 / 0.85 | 1.59 / 3.39 | 0.39 / 0.88 | 1.40 / 2.55 |
-| Memgraph | 0.11 / 0.15 | 0.084 / 0.59 | 0.11 / 0.19 | 0.083 / 0.75 |
-| FalkorDB | 0.068 / 0.14 | 0.95 / 2.18 | 0.078 / 0.16 | 1.07 / 2.36 |
-| ArcadeDB | 0.32 / 0.58 | 1.06 / 2.24 | 0.45 / 0.68 | 1.04 / 1.64 |
-| NebulaGraph | 0.25 / 0.39 | 2.04 / 3.75 | 0.25 / 0.35 | 2.05 / 3.77 |
-| JanusGraph | 0.39 / 1.20 | 2.58 / 4.00 | 0.40 / 1.83 | 2.37 / 4.19 |
-| ehgraph over Bolt ‡ | not run | not run | 41.1 / 45.0 | 41.9 / 43.2 |
+| ehgraph (HTTP) | 0.23 / 0.35 | 0.90 / 1.82 | 0.22 / 0.31 | 0.92 / 1.57 |
+| Neo4j CE | 0.31 / 0.73 | 1.69 / 3.53 | 0.40 / 1.03 | 1.55 / 2.57 |
+| Memgraph | 0.11 / 0.19 | 0.083 / 0.51 | 0.11 / 0.18 | 0.087 / 0.75 |
+| FalkorDB | 0.067 / 0.14 | 0.85 / 2.04 | 0.063 / 0.14 | 0.94 / 2.12 |
+| ArcadeDB | 0.31 / 0.68 | 1.28 / 2.43 | 0.44 / 0.63 | 0.89 / 1.65 |
+| NebulaGraph | 0.27 / 0.39 | 2.12 / 3.58 | 0.24 / 0.37 | 2.06 / 3.92 |
+| JanusGraph | 0.35 / 0.97 | 2.79 / 4.29 | 0.34 / 1.32 | 2.50 / 4.04 |
+| ehgraph over Bolt ‡ | OOM-killed | OOM-killed | 0.12 / 0.19 | 0.60 / 1.30 |
 
 **1-hop out-neighbours (ms, p50 / p99)**
 
 | Engine | amd64 M | arm64 M | amd64 S | arm64 S |
 |---|---:|---:|---:|---:|
-| ehgraph (HTTP) | 0.26 / 0.41 | 0.99 / 2.24 | 0.28 / 0.41 | 1.02 / 2.06 |
-| Neo4j CE | 0.37 / 0.97 | 2.25 / 3.78 | 0.41 / 0.98 | 1.47 / 2.58 |
-| Memgraph | 0.16 / 0.43 | 0.52 / 1.42 | 0.16 / 0.42 | 0.28 / 0.97 |
-| FalkorDB | 0.089 / 0.19 | 1.16 / 2.25 | 0.10 / 0.29 | 1.41 / 2.45 |
-| ArcadeDB | 0.42 / 0.97 | 1.16 / 2.46 | 0.52 / 0.99 | 1.14 / 1.72 |
-| NebulaGraph | 0.33 / 0.60 | 2.27 / 3.87 | 0.31 / 0.59 | 2.14 / 3.98 |
-| JanusGraph | 0.48 / 1.21 | 2.89 / 4.90 | 0.49 / 1.04 | 2.82 / 4.73 |
-| ehgraph over Bolt ‡ | not run | not run | 41.2 / 44.8 | 42.1 / 43.6 |
+| ehgraph (HTTP) | 0.27 / 0.42 | 0.96 / 1.85 | 0.24 / 0.39 | 1.04 / 1.88 |
+| Neo4j CE | 0.37 / 1.08 | 1.79 / 3.72 | 0.37 / 1.03 | 1.84 / 2.90 |
+| Memgraph | 0.16 / 0.43 | 0.58 / 1.19 | 0.15 / 0.48 | 0.43 / 1.23 |
+| FalkorDB | 0.097 / 0.28 | 0.99 / 2.19 | 0.092 / 0.23 | 1.08 / 2.17 |
+| ArcadeDB | 0.51 / 0.99 | 1.51 / 2.93 | 0.45 / 0.98 | 1.08 / 2.03 |
+| NebulaGraph | 0.35 / 0.67 | 2.25 / 3.92 | 0.24 / 0.44 | 2.20 / 3.81 |
+| JanusGraph | 0.51 / 1.19 | 2.79 / 5.09 | 0.50 / 1.14 | 2.86 / 4.95 |
+| ehgraph over Bolt ‡ | OOM-killed | OOM-killed | 0.18 / 0.50 | 0.71 / 1.48 |
 
 **2-hop distinct-node count (ms, p50 / p99)**
 
 | Engine | amd64 M | arm64 M | amd64 S | arm64 S |
 |---|---:|---:|---:|---:|
-| ehgraph (HTTP) | 0.57 / 2.91 | 1.32 / 4.47 | 0.63 / 2.20 | 1.44 / 3.40 |
-| Neo4j CE | 0.35 / 0.87 | 2.53 / 3.88 | 0.34 / 0.76 | 1.29 / 2.12 |
-| Memgraph | 0.16 / 0.51 | 0.53 / 0.97 | 0.16 / 0.40 | 0.48 / 0.99 |
-| FalkorDB | 0.10 / 0.45 | 1.08 / 2.45 | 0.10 / 0.31 | 1.14 / 2.23 |
-| ArcadeDB | 0.52 / 1.31 | 1.38 / 2.68 | 0.62 / 1.19 | 1.35 / 2.01 |
-| NebulaGraph | 0.69 / 2.17 | 4.07 / 7.34 | 0.61 / 1.53 | 4.06 / 6.37 |
-| JanusGraph | 1.09 / 4.17 | 3.42 / 7.45 | 0.96 / 2.92 | 3.78 / 6.98 |
-| ehgraph over Bolt ‡ | not run | not run | 42.0 / 44.0 | 43.0 / 45.7 |
+| ehgraph (HTTP) | 0.54 / 3.02 | 1.73 / 5.40 | 0.50 / 1.70 | 1.67 / 3.60 |
+| Neo4j CE | 0.31 / 0.88 | 1.79 / 3.84 | 0.33 / 0.58 | 1.62 / 2.74 |
+| Memgraph | 0.15 / 0.55 | 0.56 / 1.49 | 0.15 / 0.45 | 0.54 / 1.07 |
+| FalkorDB | 0.10 / 0.44 | 1.00 / 2.22 | 0.10 / 0.26 | 1.48 / 2.68 |
+| ArcadeDB | 0.56 / 1.04 | 1.45 / 2.50 | 0.47 / 1.00 | 1.23 / 2.17 |
+| NebulaGraph | 0.81 / 2.56 | 4.31 / 7.28 | 0.59 / 1.41 | 4.07 / 6.30 |
+| JanusGraph | 1.20 / 4.89 | 3.71 / 9.26 | 1.07 / 3.31 | 3.54 / 7.79 |
+| ehgraph over Bolt ‡ | OOM-killed | OOM-killed | 0.37 / 1.74 | 1.29 / 3.53 |
 
 **3-hop distinct-node count (ms, p50 / p99; 100 ops, so p99 ≈ maximum)**
 
 | Engine | amd64 M | arm64 M | amd64 S | arm64 S |
 |---|---:|---:|---:|---:|
-| ehgraph (HTTP) | 9.63 / 56.2 | 13.1 / 66.8 | 6.59 / 47.0 | 8.85 / 44.9 |
-| Neo4j CE | 1.21 / 4.53 | 4.40 / 8.85 | 0.60 / 1.54 | 2.58 / 5.96 |
-| Memgraph | 1.41 / 6.48 | 2.32 / 10.5 | 0.91 / 2.88 | 1.59 / 4.16 |
-| FalkorDB | 2.00 / 9.35 | 2.31 / 6.59 | 0.59 / 2.69 | 2.14 / 3.35 |
-| ArcadeDB | 1.75 / 7.44 | 2.95 / 8.29 | 2.24 / 5.93 | 2.86 / 7.52 |
-| NebulaGraph | 5.05 / 21.4 | 12.9 / 48.9 | 3.46 / 13.0 | 10.4 / 30.7 |
-| JanusGraph | 11.3 / 53.3 | 19.2 / 75.5 | 6.70 / 28.9 | 14.4 / 40.3 |
-| ehgraph over Bolt ‡ | not run | not run | 48.1 / 85.1 | 50.8 / 90.8 |
+| ehgraph (HTTP) | 9.10 / 53.6 | 12.6 / 60.2 | 5.62 / 38.4 | 8.81 / 46.8 |
+| Neo4j CE | 1.19 / 6.00 | 2.88 / 7.13 | 0.65 / 1.69 | 2.55 / 4.26 |
+| Memgraph | 1.47 / 6.58 | 2.57 / 10.8 | 0.75 / 2.12 | 1.49 / 4.19 |
+| FalkorDB | 0.96 / 3.78 | 2.26 / 5.68 | 0.75 / 2.64 | 2.25 / 5.07 |
+| ArcadeDB | 1.70 / 6.89 | 3.08 / 8.34 | 1.77 / 5.08 | 3.03 / 7.64 |
+| NebulaGraph | 5.45 / 22.6 | 13.2 / 48.5 | 3.51 / 13.8 | 10.0 / 30.6 |
+| JanusGraph | 10.4 / 53.1 | 19.1 / 83.3 | 6.95 / 26.6 | 14.2 / 37.2 |
+| ehgraph over Bolt ‡ | OOM-killed | OOM-killed | 5.99 / 38.3 | 8.26 / 49.3 |
 
 **Shortest directed path, max depth 6 (ms, p50 / p99; 100 ops, so p99 ≈ maximum)**
 
 | Engine | amd64 M | arm64 M | amd64 S | arm64 S |
 |---|---:|---:|---:|---:|
-| ehgraph (HTTP) | 21.2 / 171 | 25.0 / 175 | 1.42 / 8.21 | 3.21 / 10.6 |
-| Neo4j CE | 0.54 / 0.83 | 2.54 / 3.91 | 0.39 / 0.56 | 1.57 / 2.20 |
-| Memgraph | 96.2 / 107 | 143 / 157 | 4.91 / 5.43 | 7.51 / 16.4 |
-| FalkorDB | 28.2 / 57.5 | 7.38 / 13.8 | 1.38 / 2.34 | 2.60 / 3.44 |
-| ArcadeDB | 0.53 / 3.27 | 1.40 / 4.70 | 0.55 / 2.97 | 1.41 / 4.03 |
-| NebulaGraph | 2.59 / 15.4 | 6.67 / 29.0 | 0.96 / 11.5 | 4.39 / 17.1 |
-| JanusGraph | 3,987 / 9,534 | 3,678 / 4,012 | 192 / 255 | 266 / 338 |
-| ehgraph over Bolt ‡ | not run | not run | 60.1 / 167 [err 8] | 59.1 / 137 [err 8] |
+| ehgraph (HTTP) | 20.8 / 164 | 23.9 / 161 | 1.53 / 8.23 | 3.08 / 10.7 |
+| Neo4j CE | 0.57 / 0.78 | 1.82 / 2.68 | 0.49 / 0.64 | 1.84 / 2.82 |
+| Memgraph | 96.6 / 107 | 121 / 134 | 4.67 / 5.08 | 6.86 / 12.7 |
+| FalkorDB | 5.70 / 8.09 | 7.61 / 13.2 | 1.30 / 2.42 | 2.83 / 4.64 |
+| ArcadeDB | 0.63 / 3.34 | 1.44 / 4.02 | 0.46 / 2.85 | 1.31 / 4.00 |
+| NebulaGraph | 2.58 / 14.4 | 6.91 / 22.8 | 0.91 / 10.5 | 3.77 / 18.4 |
+| JanusGraph | 2,913 / 3,188 | 3,513 / 3,961 | 195 / 244 | 268 / 337 |
+| ehgraph over Bolt ‡ | OOM-killed | OOM-killed | 21.5 / 138 [err 8] | 20.3 / 130 [err 8] |
 
 **PageRank, whole graph (wall time in s), where the engine ships it.** Every engine was asked for damping 0.85, at most 50 iterations and tolerance 1e-6. The APIs accept different subsets of these parameters, so **the times measure different amounts of work and are not directly comparable**. All three engines' scores passed the accuracy check.
 
@@ -1498,15 +1564,15 @@ ehgraph (HTTP) writes go through the `graph.upsert` tool. ehgraph over Bolt send
 |---|---:|---:|---:|---:|---|
 | ehgraph (HTTP) | n/a | n/a | n/a | n/a | n/a — ehgraph has no built-in PageRank |
 | Neo4j CE | n/a | n/a | n/a | n/a | n/a — Neo4j Community ships no graph algorithms (GDS is a separate plugin) |
-| Memgraph | 0.91 | 0.99 | 0.10 | 0.14 | damping 0.85; max_iterations 50; tolerance 1e-06 |
-| FalkorDB | 1.56 | 0.51 | 0.073 | 0.078 | note algo.pageRank accepts no damping/iteration/tolerance arguments; FalkorDB defaults used |
+| Memgraph | 0.91 | 1.00 | 0.10 | 0.13 | damping 0.85; max_iterations 50; tolerance 1e-06 |
+| FalkorDB | 0.55 | 0.50 | 0.064 | 0.081 | note algo.pageRank accepts no damping/iteration/tolerance arguments; FalkorDB defaults used |
 | ArcadeDB | n/a | n/a | n/a | n/a | n/a — not benchmarked; PageRank is available as `CALL algo.pagerank` [^ec-8][^ec-16] |
 | NebulaGraph | n/a | n/a | n/a | n/a | n/a — NebulaGraph PageRank needs the separate Spark-based nebula-algorithm |
-| JanusGraph | 93.2 | 143 | 12.2 | 16.9 | damping 0.85; iterations 50; tolerance n/a (fixed iteration count) |
+| JanusGraph | 86.2 | 143 | 11.9 | 17.6 | damping 0.85; iterations 50; tolerance n/a (fixed iteration count) |
 
 ### 3.6 Charts
 
-The charts are generated by the harness from the same result files. A grey bar would mark an incomplete or incorrect result; the only one is ehgraph over Bolt at size S.
+The charts are generated by the harness from the same result files of the 2026-12-13 rerun. A grey bar marks an incomplete or incorrect result, and "not run / failed" marks a workload with no usable result. Both apply only to ehgraph over Bolt: its shortest-path workload at size S, and its size-M runs, which failed (Section 3.9). In the published harness output, the size-M write-latency charts draw the partial ehgraph-bolt writes from the runs that were OOM-killed as grey bars (1.82 ms p50 on amd64, 16.7 ms on arm64, from 590 and 406 of 1,000 writes). Those partial figures are not results. In this report, those two charts were redrawn with the harness's own chart code (`report.py`), unchanged except that the ehgraph-bolt M write row is shown as "not run / failed"; every other chart is the published harness output, unchanged. The size-M load, footprint and host-comparison charts show the ehgraph-bolt bulk load and RSS after load. The load runs through the HTTP `graph.upsert` tool and completed with correct counts before the writes began; it is not a Bolt measurement (Section 3.9).
 
 **Host comparison**
 
@@ -1566,63 +1632,63 @@ The charts are generated by the harness from the same result files. A grey bar w
 
 Closed-loop clients run 1-hop queries; each client process sends its next request when the previous one returns. "Client CPU" is the CPU the client processes used during the measured window. Where it approaches the cores left over on the host, the client, not the database, is the limit.
 
-**Size M**
+**Size M** (ehgraph over Bolt has no M row: its container was OOM-killed before the concurrency workloads; Section 3.9)
 
 | Engine | Host | ops/s @1 | ops/s @8 | ops/s @32 | p50 @32 (ms) | p99 @32 (ms) | Client CPU @32 (cores) |
 |---|---|---:|---:|---:|---:|---:|---:|
-| ehgraph (HTTP) | amd64 | 3,753 | 20,120 | 37,299 | 0.77 | 1.73 | 21.7 |
-| ehgraph (HTTP) | arm64 | 893 | 10,058 | 33,165 | 0.89 | 2.11 | 14.9 |
-| Neo4j CE | amd64 | 4,225 | 25,887 | 36,043 | 0.80 | 2.17 | 17.5 |
-| Neo4j CE | arm64 | 573 | 7,929 | 29,224 | 1.00 | 2.72 | 11.4 |
-| Memgraph | amd64 | 5,681 | 24,409 | 36,903 | 0.60 | 5.42 | 14.1 |
-| Memgraph | arm64 | 2,314 | 34,748 | 43,494 | 0.62 | 2.51 | 12.7 |
-| FalkorDB | amd64 | 9,303 | 57,114 | 75,501 | 0.35 | 0.89 | 9.30 |
-| FalkorDB | arm64 | 942 | 21,175 | 52,737 | 0.58 | 1.18 | 7.01 |
-| ArcadeDB | amd64 | 3,722 | 23,595 | 34,334 | 0.83 | 1.85 | 20.7 |
-| ArcadeDB | arm64 | 1,025 | 11,318 | 29,493 | 1.00 | 2.62 | 13.5 |
-| NebulaGraph | amd64 | 3,688 | 19,477 | 15,764 | 0.73 | 62.0 | 2.92 |
-| NebulaGraph | arm64 | 433 | 11,299 | 14,524 | 1.10 | 46.8 | 2.48 |
-| JanusGraph | amd64 | 2,972 | 4,878 | 5,629 | 5.25 | 12.3 | 3.79 |
-| JanusGraph | arm64 | 321 | 5,900 | 13,828 | 2.20 | 4.28 | 5.87 |
+| ehgraph (HTTP) | amd64 | 3,843 | 20,338 | 37,378 | 0.77 | 1.66 | 21.8 |
+| ehgraph (HTTP) | arm64 | 874 | 10,123 | 33,221 | 0.89 | 2.10 | 15.0 |
+| Neo4j CE | amd64 | 4,318 | 26,565 | 38,918 | 0.75 | 1.89 | 18.4 |
+| Neo4j CE | arm64 | 626 | 7,978 | 29,257 | 0.99 | 2.71 | 11.4 |
+| Memgraph | amd64 | 5,776 | 33,124 | 36,776 | 0.56 | 6.73 | 13.6 |
+| Memgraph | arm64 | 2,735 | 34,093 | 43,430 | 0.63 | 2.52 | 12.8 |
+| FalkorDB | amd64 | 9,787 | 59,162 | 71,205 | 0.36 | 1.12 | 8.63 |
+| FalkorDB | arm64 | 1,142 | 21,008 | 52,524 | 0.59 | 1.20 | 6.97 |
+| ArcadeDB | amd64 | 3,760 | 23,524 | 35,109 | 0.81 | 1.84 | 20.7 |
+| ArcadeDB | arm64 | 1,336 | 11,154 | 29,861 | 0.98 | 2.59 | 13.6 |
+| NebulaGraph | amd64 | 3,820 | 19,580 | 15,222 | 0.73 | 63.6 | 2.79 |
+| NebulaGraph | arm64 | 430 | 11,232 | 14,500 | 1.10 | 46.9 | 2.47 |
+| JanusGraph | amd64 | 2,998 | 15,308 | 22,769 | 1.23 | 6.64 | 7.87 |
+| JanusGraph | arm64 | 339 | 5,908 | 13,662 | 2.23 | 4.27 | 5.79 |
 
 **Size S**
 
 | Engine | Host | ops/s @1 | ops/s @8 | ops/s @32 | p50 @32 (ms) | p99 @32 (ms) | Client CPU @32 (cores) |
 |---|---|---:|---:|---:|---:|---:|---:|
-| ehgraph (HTTP) | amd64 | 3,739 | 18,454 | 30,726 | 0.94 | 2.10 | 20.5 |
-| ehgraph (HTTP) | arm64 | 1,024 | 10,276 | 33,195 | 0.89 | 2.11 | 15.0 |
-| Neo4j CE | amd64 | 4,156 | 24,556 | 36,143 | 0.81 | 2.11 | 17.4 |
-| Neo4j CE | arm64 | 825 | 8,102 | 29,441 | 0.98 | 2.71 | 11.4 |
-| Memgraph | amd64 | 5,601 | 30,061 | 33,207 | 0.71 | 6.71 | 14.2 |
-| Memgraph | arm64 | 2,715 | 35,088 | 44,698 | 0.60 | 2.45 | 12.9 |
-| FalkorDB | amd64 | 9,658 | 41,596 | 50,962 | 0.44 | 4.21 | 7.61 |
-| FalkorDB | arm64 | 772 | 22,601 | 54,274 | 0.57 | 1.14 | 7.10 |
-| ArcadeDB | amd64 | 3,485 | 21,660 | 31,769 | 0.91 | 2.00 | 20.0 |
-| ArcadeDB | arm64 | 1,218 | 10,845 | 30,093 | 0.97 | 2.60 | 13.6 |
-| NebulaGraph | amd64 | 3,800 | 20,128 | 16,170 | 0.71 | 62.1 | 2.97 |
-| NebulaGraph | arm64 | 438 | 11,690 | 15,054 | 1.06 | 46.4 | 2.53 |
-| JanusGraph | amd64 | 2,280 | 15,578 | 25,501 | 1.12 | 5.67 | 8.89 |
-| JanusGraph | arm64 | 340 | 6,117 | 14,505 | 2.12 | 3.69 | 6.06 |
-| ehgraph over Bolt ‡ | amd64 | 23.6 | 192 | 769 | 41.1 | 43.2 | 0.51 |
-| ehgraph over Bolt ‡ | arm64 | 23.8 | 190 | 763 | 41.9 | 43.3 | 0.51 |
+| ehgraph (HTTP) | amd64 | 3,908 | 20,380 | 37,460 | 0.77 | 1.68 | 21.8 |
+| ehgraph (HTTP) | arm64 | 961 | 10,107 | 33,041 | 0.89 | 2.12 | 15.0 |
+| Neo4j CE | amd64 | 4,345 | 25,889 | 39,028 | 0.74 | 1.96 | 18.3 |
+| Neo4j CE | arm64 | 822 | 8,024 | 29,289 | 0.99 | 2.74 | 11.4 |
+| Memgraph | amd64 | 5,731 | 32,960 | 38,872 | 0.53 | 6.32 | 14.5 |
+| Memgraph | arm64 | 2,359 | 34,936 | 43,937 | 0.61 | 2.50 | 12.8 |
+| FalkorDB | amd64 | 10,094 | 60,705 | 73,976 | 0.35 | 1.05 | 8.97 |
+| FalkorDB | arm64 | 858 | 22,454 | 54,543 | 0.57 | 1.13 | 7.16 |
+| ArcadeDB | amd64 | 3,846 | 24,832 | 35,577 | 0.79 | 1.85 | 20.9 |
+| ArcadeDB | arm64 | 1,266 | 10,913 | 30,076 | 0.98 | 2.58 | 13.7 |
+| NebulaGraph | amd64 | 3,841 | 20,289 | 15,932 | 0.71 | 62.9 | 2.89 |
+| NebulaGraph | arm64 | 437 | 11,723 | 15,099 | 1.06 | 46.6 | 2.52 |
+| JanusGraph | amd64 | 3,211 | 16,087 | 26,102 | 1.06 | 8.09 | 9.16 |
+| JanusGraph | arm64 | 330 | 6,129 | 15,057 | 2.05 | 3.57 | 6.30 |
+| ehgraph over Bolt ‡ | amd64 | 4,808 | 27,293 | 46,499 | 0.62 | 1.63 | 19.7 |
+| ehgraph over Bolt ‡ | arm64 | 990 | 11,821 | 39,298 | 0.73 | 2.05 | 13.5 |
 
 **Observations (size M):**
 
 - **Single client.** Every engine served fewer single-client 1-hop operations per second on arm64 than on amd64.
-  - For example: FalkorDB 9,303 against 942 ops/s; Neo4j 4,225 against 573 ops/s; ehgraph 3,753 against 893 ops/s.
+  - For example: FalkorDB 9,787 against 1,142 ops/s; Neo4j 4,318 against 626 ops/s; ehgraph 3,843 against 874 ops/s.
   - The 1-hop median was also higher on arm64 for every engine.
-  - Not every single-operation figure was worse on arm64. Memgraph's point-read median was lower on arm64 (0.084 against 0.11 ms), and so was FalkorDB's shortest-path median (7.38 against 28.2 ms).
+  - Not every single-operation figure was worse on arm64: Memgraph's point-read median was lower on arm64 (0.083 against 0.11 ms). In the 2026-12-09 runs FalkorDB's shortest-path median was also lower on arm64; in the rerun it was not (7.61 against 5.70 ms; Section 3.12).
   - The data shows a host and client effect common to all engines. It does not show which part of the arm64 setup causes it.
-- **32 clients.** The gap narrows or reverses at 32 clients.
-  - Memgraph (43,494 against 36,903 ops/s) and JanusGraph (13,828 against 5,629 ops/s) were faster on arm64.
-  - FalkorDB stayed highest on both hosts.
+- **32 clients.** The gap narrows at 32 clients.
+  - Memgraph was faster on arm64 (43,430 against 36,776 ops/s). JanusGraph, which was also faster on arm64 in the 2026-12-09 runs, was not in the rerun (13,662 against 22,769 ops/s).
+  - FalkorDB stayed highest on both hosts (71,205 and 52,524 ops/s).
 - **Client-limited results.** After the database's 8-CPU quota, about 24 cores remain for the client on amd64 and about 12 on arm64 [236].
-  - On amd64 at 32 clients, the client used 20.7 cores for ArcadeDB, 21.7 for ehgraph and 17.5 for Neo4j. Those three engines and Memgraph form a cluster at 34,334–37,299 ops/s.
-  - On arm64 the client used 11.4–14.9 cores for the same four engines, at or above the free cores.
-  - **These 32-client figures are client-limited, and the ranking within the cluster should not be read as an engine ranking.**
+  - On amd64 at 32 clients, the client used 20.7 cores for ArcadeDB, 21.8 for ehgraph, 18.4 for Neo4j and 13.6 for Memgraph. Those four engines form a cluster at 35,109–38,918 ops/s.
+  - On arm64 the client used 11.4–15.0 cores for the same four engines, close to or above the free cores.
+  - **These 32-client figures are client-limited, and the ranking within the cluster should not be read as an engine ranking.** The same applies to ehgraph over Bolt at S (19.7 cores on amd64, 13.5 on arm64).
 - **Server-side limits.**
-  - NebulaGraph's throughput fell from 8 to 32 clients on both sizes on amd64, with the client using under 3 cores. Its p99 at 32 clients was 62.0 ms (amd64) and 46.8 ms (arm64), the highest of the seven.
-  - JanusGraph's 32-client throughput on amd64 dropped from 25,501 ops/s at S to 5,629 ops/s at M, with the client using 3.79 cores.
+  - NebulaGraph's throughput fell from 8 to 32 clients at both sizes on amd64 (M: 19,580 to 15,222 ops/s), with the client using under 3 cores. Its p99 at 32 clients was 63.6 ms (amd64) and 46.9 ms (arm64), the highest of the seven.
+  - JanusGraph's 32-client throughput on amd64 at M was 22,769 ops/s in the rerun, against 5,629 ops/s in the 2026-12-09 runs with the same image. The server-side drop from S to M reported in revision 5.1 did not recur (Section 3.12).
 
 ### 3.8 Footprint
 
@@ -1632,67 +1698,85 @@ Memory is cgroup anonymous RSS. The peak column is the cgroup's peak memory duri
 
 | Engine | Host | RSS idle, before load (MiB) | RSS after load (MiB) | RSS after benchmark (MiB) | cgroup memory peak during load, incl. page cache (MiB) | Data volume after load (MiB) |
 |---|---|---:|---:|---:|---:|---:|
-| ehgraph (HTTP) | amd64 | – | 4,080 | 7,132 | 4,637 | 297 |
-| ehgraph (HTTP) | arm64 | 1 | 4,129 | 6,968 | 4,667 | 297 |
-| Neo4j CE | amd64 | 3,635 | 3,824 | 3,992 | 4,458 | 900 |
-| Neo4j CE | arm64 | 3,612 | 3,804 | 3,965 | 4,312 | 900 |
-| Memgraph | amd64 | 527 | 811 | 780 | 1,321 | 141 |
-| Memgraph | arm64 | 522 | 754 | 745 | 1,079 | 141 |
-| FalkorDB | amd64 | 1 | 164 | 127 | 694 | 0.00 |
-| FalkorDB | arm64 | 8 | 484 | 162 | 759 | 0.00 |
-| ArcadeDB | amd64 | 89 | 135 | 261 | 6,300 | 78.3 |
-| ArcadeDB | arm64 | 91 | 135 | 240 | 5,940 | 95.9 |
-| NebulaGraph | amd64 | 54 | 320 | 281 | 690 | 172 |
-| NebulaGraph | arm64 | 55 | 344 | 404 | 667 | 173 |
-| JanusGraph | amd64 | 5,304 | 5,470 | 5,644 | 5,704 | 103 |
-| JanusGraph | arm64 | 5,364 | 5,665 | 5,787 | 5,841 | 111 |
+| ehgraph (HTTP) | amd64 | – | 4,119 | 7,137 | 4,667 | 297 |
+| ehgraph (HTTP) | arm64 | 1 | 4,125 | 7,151 | 4,661 | 297 |
+| Neo4j CE | amd64 | 3,632 | 3,833 | 4,016 | 4,294 | 900 |
+| Neo4j CE | arm64 | 3,626 | 3,818 | 3,973 | 4,280 | 900 |
+| Memgraph | amd64 | 526 | 800 | 788 | 1,142 | 141 |
+| Memgraph | arm64 | 516 | 770 | 745 | 1,029 | 141 |
+| FalkorDB | amd64 | 7 | 153 | 128 | 677 | 0.00 |
+| FalkorDB | arm64 | 7 | 543 | 160 | 744 | 0.00 |
+| ArcadeDB | amd64 | 86 | 133 | 255 | 6,226 | 78.3 |
+| ArcadeDB | arm64 | 90 | 135 | 243 | 6,262 | 133 |
+| NebulaGraph | amd64 | 55 | 313 | 285 | 655 | 172 |
+| NebulaGraph | arm64 | 56 | 331 | 396 | 647 | 172 |
+| JanusGraph | amd64 | 5,301 | 5,528 | 5,671 | 5,663 | 113 |
+| JanusGraph | arm64 | 5,361 | 5,639 | 5,734 | 5,773 | 104 |
 
 **Size S**
 
 | Engine | Host | RSS idle, before load (MiB) | RSS after load (MiB) | RSS after benchmark (MiB) | cgroup memory peak during load, incl. page cache (MiB) | Data volume after load (MiB) |
 |---|---|---:|---:|---:|---:|---:|
-| ehgraph (HTTP) | amd64 | – | 414 | 766 | 471 | 29.0 |
-| ehgraph (HTTP) | arm64 | 1 | 442 | 748 | 496 | 29.0 |
-| Neo4j CE | amd64 | 3,635 | 3,716 | 3,913 | 4,145 | 516 |
-| Neo4j CE | arm64 | 3,611 | 3,694 | 3,853 | 3,967 | 516 |
-| Memgraph | amd64 | 527 | 700 | 640 | 1,292 | 14.2 |
-| Memgraph | arm64 | 517 | 657 | 600 | 833 | 14.2 |
-| FalkorDB | amd64 | 7 | 163 | 42 | 203 | 0.00 |
-| FalkorDB | arm64 | 8 | 158 | 62 | 170 | 0.00 |
-| ArcadeDB | amd64 | 56 | 129 | 251 | 1,608 | 67.5 |
-| ArcadeDB | arm64 | 89 | 129 | 227 | 1,494 | 67.5 |
-| NebulaGraph | amd64 | 55 | 120 | 197 | 309 | 23.1 |
-| NebulaGraph | arm64 | 55 | 155 | 271 | 282 | 23.1 |
-| JanusGraph | amd64 | 5,304 | 5,413 | 5,539 | 5,579 | 28.4 |
-| JanusGraph | arm64 | 5,371 | 5,540 | 5,743 | 5,613 | 28.5 |
+| ehgraph (HTTP) | amd64 | 1 | 413 | 760 | 472 | 29.0 |
+| ehgraph (HTTP) | arm64 | 1 | 416 | 769 | 470 | 29.0 |
+| Neo4j CE | amd64 | 3,631 | 3,707 | 3,896 | 4,169 | 516 |
+| Neo4j CE | arm64 | 3,613 | 3,700 | 3,867 | 4,118 | 516 |
+| Memgraph | amd64 | 528 | 727 | 641 | 1,323 | 14.2 |
+| Memgraph | arm64 | 525 | 647 | 604 | 1,158 | 14.2 |
+| FalkorDB | amd64 | 7 | 163 | 42 | 201 | 0.00 |
+| FalkorDB | arm64 | 8 | 158 | 64 | 195 | 0.00 |
+| ArcadeDB | amd64 | 89 | 133 | 260 | 1,602 | 67.5 |
+| ArcadeDB | arm64 | 85 | 124 | 231 | 1,579 | 67.5 |
+| NebulaGraph | amd64 | 55 | 120 | 178 | 323 | 23.1 |
+| NebulaGraph | arm64 | 56 | 158 | 269 | 320 | 23.1 |
+| JanusGraph | amd64 | 5,298 | 5,376 | 5,474 | 5,570 | 28.6 |
+| JanusGraph | arm64 | 5,363 | 5,530 | 5,651 | 5,645 | 28.6 |
 
 **Reading the footprint:**
 
-- **Neo4j and JanusGraph.** Their RSS is dominated by memory they reserve at start-up, before any data is loaded. Neo4j had 3,635 MiB resident when idle on amd64 (heap set to 40% and page cache to 30% of the limit). JanusGraph had 5,304 MiB (heap set to 60%). Their RSS mostly reflects that configuration, not data size. Neo4j's volume already held 516 MiB before load.
+- **Neo4j and JanusGraph.** Their RSS is dominated by memory they reserve at start-up, before any data is loaded. Neo4j had 3,632 MiB resident when idle on amd64 at M (heap set to 40% and page cache to 30% of the limit). JanusGraph had 5,301 MiB (heap set to 60%). Their RSS mostly reflects that configuration, not data size. Neo4j's volume already held 516 MiB before load.
 - **ehgraph grows with the data.**
-  - Its RSS after load went from 414 MiB at S to 4,080 MiB at M on amd64.
-  - It grew further during the benchmark, to 7,132 MiB at M on amd64 (6,968 MiB on arm64), against an 8 GiB limit.
+  - Its RSS after load went from 413 MiB at S to 4,119 MiB at M on amd64.
+  - It grew further during the benchmark, to 7,137 MiB at M on amd64 (7,151 MiB on arm64), against an 8 GiB limit.
   - The harness gave its cached head view up to 40% of the memory limit [236].
   - It was the highest data-driven memory use in the test.
-- **Smallest after-load RSS.** ArcadeDB (135 MiB at M), FalkorDB (164 MiB amd64) and NebulaGraph (320 MiB amd64). ArcadeDB's cgroup peak during load was much higher: 6,300 MiB on amd64.
+  - The ehgraph-over-Bolt M runs, which load through the same HTTP path, had the same RSS after load (4,101 MiB amd64, 4,099 MiB arm64) and were then OOM-killed during single Cypher writes (Section 3.9).
+- **Smallest after-load RSS.** ArcadeDB (133 MiB at M on amd64), FalkorDB (153 MiB amd64) and NebulaGraph (313 MiB amd64). ArcadeDB's cgroup peak during load was much higher: 6,226 MiB on amd64.
 - **FalkorDB disk** is 0.00 MiB for the reason given in Section 3.3.
 
 ### 3.9 ehgraph over Bolt (reported separately)
 
-ehgraph's optional Bolt listener was measured at size S on both hosts, using the official Neo4j Python driver and the same Cypher text as Neo4j. Its results reflect a **defect in the measured build**, not the engine. That build's listener did not set `TCP_NODELAY` and wrote each Bolt message separately, so the client's delayed ACK stalled responses by about 40 ms (noetl/ehgraph#33 [235]). **The numbers below predate the fix.** Issue #33 was closed on 2026-12-10 by PR #35, which sets `TCP_NODELAY` on accepted sockets; the measured image `e709836` predates that merge [^ed-17][^ed-16][^ed-15]. The PR reports Bolt point-read p50 falling from about 41 ms to 0.10 ms (amd64 loopback, 2,000-node graph). That figure is project-published and was **not re-measured in this evaluation**; no release containing the fix exists yet [^ed-16][^ed-8].
+ehgraph's optional Bolt listener was measured using the official Neo4j Python driver and the same Cypher text as Neo4j.
 
-- **Read latency.** The median for every read workload was about 41–60 ms on both hosts. Through the HTTP endpoint, the same point reads took 0.24 ms (amd64) and 0.91 ms (arm64).
-- **Throughput.** The 32-client 1-hop throughput was 769 ops/s (amd64) and 763 ops/s (arm64), with the client almost idle (0.51 cores).
-- **Writes.** Single Cypher writes (`MATCH … CREATE`) had a median of 250 ms (amd64) and 271 ms (arm64). The HTTP `graph.upsert` path took 1.60 ms and 14.1 ms at the same size.
-- **Shortest path was incomplete** on both hosts: 8 of 100 queries failed with "pattern expansion budget exhausted" from ehgraph's Cypher engine.
+**Before and after the `TCP_NODELAY` fix.** In the 2026-12-09 runs (image `e709836`, size S only) the results reflected a **defect in the measured build**: the listener did not set `TCP_NODELAY` and wrote each Bolt message separately, so the client's delayed ACK stalled responses by about 40 ms (noetl/ehgraph#33 [235][^r6-2]). PR #35, `fix(bolt): set TCP_NODELAY on accepted sockets (#33)`, merged on 2026-12-10 at 09:20 PST and fixed it; #33 was closed the same day [^r6-1][^r6-2]. The rerun image `e53f879` contains that fix and four later merged PRs that touch the Cypher write path and the transaction conflict check (#37, #38, #40, #41; Section 0) [^r6-3][^r6-4][^r6-5][^r6-6]. We did not measure the PRs one at a time, so the changes below are attributed to the `e53f879` build as a whole.
+
+| Workload, size S (ms, p50 / p99, unless noted) | amd64, `e709836` (2026-12-09) | amd64, `e53f879` (2026-12-13) | arm64, `e709836` (2026-12-09) | arm64, `e53f879` (2026-12-13) |
+|---|---:|---:|---:|---:|
+| Single write (Cypher `MATCH … CREATE`) | 250 / 715 | 1.55 / 2.79 | 271 / 282 | 12.9 / 17.9 |
+| Point read | 41.1 / 45.0 | 0.12 / 0.19 | 41.9 / 43.2 | 0.60 / 1.30 |
+| 1-hop | 41.2 / 44.8 | 0.18 / 0.50 | 42.1 / 43.6 | 0.71 / 1.48 |
+| 2-hop | 42.0 / 44.0 | 0.37 / 1.74 | 43.0 / 45.7 | 1.29 / 3.53 |
+| 3-hop | 48.1 / 85.1 | 5.99 / 38.3 | 50.8 / 90.8 | 8.26 / 49.3 |
+| Shortest path | 60.1 / 167 [err 8] | 21.5 / 138 [err 8] | 59.1 / 137 [err 8] | 20.3 / 130 [err 8] |
+| 1-hop ops/s at 1 / 8 / 32 clients | 23.6 / 192 / 769 | 4,808 / 27,293 / 46,499 | 23.8 / 190 / 763 | 990 / 11,821 / 39,298 |
+| Client CPU at 32 clients (cores) | 0.51 | 19.7 | 0.51 | 13.5 |
+
+**Size S on `e53f879`:**
+
+- **Read latency.** The ~40 ms per-request stall is gone. Point, 1-hop and 2-hop medians over Bolt were 0.12, 0.18 and 0.37 ms on amd64, lower than ehgraph's own HTTP endpoint at the same size (0.22, 0.24 and 0.50 ms). On arm64 they were 0.60, 0.71 and 1.29 ms (HTTP: 0.92, 1.04 and 1.67 ms). 3-hop medians were close to HTTP (5.99 against 5.62 ms on amd64; 8.26 against 8.81 ms on arm64).
+- **Throughput.** 32-client 1-hop throughput was 46,499 ops/s (amd64) and 39,298 ops/s (arm64), against 769 and 763 ops/s before the fix and 37,460 and 33,041 ops/s through HTTP. The client used 19.7 and 13.5 cores, so these figures are probably client-limited (Section 3.7).
+- **Writes.** Single Cypher writes had a median of 1.55 ms (amd64) and 12.9 ms (arm64), against 250 ms and 271 ms on `e709836`. The HTTP `graph.upsert` path took 1.54 ms and 16.4 ms at the same size. **At size S, single Cypher writes over Bolt are no longer slower than the tool endpoint.**
+- **Shortest path is still incomplete** on both hosts: 8 of 100 queries failed with "pattern expansion budget exhausted" from ehgraph's Cypher engine. The completed queries' median (21.5 ms amd64, 20.3 ms arm64) is well above the HTTP `graph.path` tool (1.53 and 3.08 ms).
 - Bulk load went through the HTTP `graph.upsert` tool and is not a Bolt measurement.
+
+**Size M: attempted, container OOM-killed on both hosts.** ehgraph over Bolt was run at size M for the first time. On both hosts the ehgraph container was killed by the memory-cgroup OOM killer during the single-write workload (1,000 Cypher `MATCH … CREATE` writes) and exited with code 137. On amd64 the kernel logged at 22:54:46 PST "Memory cgroup out of memory: Killed process … (ehgraph) … anon-rss:8370964kB"; arm64 showed the same exit code and pattern. 590 of 1,000 writes (amd64) and 406 (arm64) completed before the kill; the rest failed with "connection refused", and every later workload failed because the server was gone. The harness marks both runs FAIL/incomplete, and **we report no Bolt latencies at size M**: the partial write latencies are not usable results. RSS after load was about 4.1 GiB on both hosts (4,101 and 4,099 MiB), the same as the HTTP M runs (4,119 and 4,125 MiB). The HTTP M runs, whose single writes use `graph.upsert`, survived; on amd64 the container's memory after the benchmark was 7.48 GB of 8.59 GB. The run was not repeated with a larger memory limit (limits were kept identical for comparability), and the cause was not investigated further; this is reported as observed.
 
 ### 3.10 Caveats
 
 - **Single node, Community/free editions.** Each engine ran as one instance with near-default settings. Clustering, replication, HA failover, enterprise security and production tuning were not exercised. Neo4j is Community 5.26.35, which has no GDS. JanusGraph used BerkeleyDB JE, which does not represent a Cassandra or ScyllaDB deployment.
 - **Small graphs.** M (about 1.1 million elements) fits easily in memory for every engine. Results at production scale, or for graphs larger than RAM, may differ materially.
 - **Python client overhead.** Every operation goes through a Python driver, which adds per-call cost and compresses differences below one millisecond. Client and database share the host.
-  - At 32 clients, the client used up to 21.7 cores on amd64 and 14.9 cores on arm64.
+  - At 32 clients, the client used up to 21.8 cores on amd64 and 15.0 cores on arm64.
   - Several 32-client results are therefore close to client-bound (Section 3.7).
   - The clients are closed-loop, which understates latency under load compared with an open arrival rate.
 - **arm64 single-client latency was higher across all engines.** On arm64, the 1-hop median was higher, and single-client 1-hop throughput lower, for every engine through its main interface. This is a host and client effect common to all engines. Our data does not isolate its cause, and it should not be read as an engine-specific arm64 weakness.
@@ -1709,8 +1793,8 @@ ehgraph's optional Bolt listener was measured at size S on both hosts, using the
   - No query timed out in the runs reported here.
 - **Memgraph and ArcadeDB had a global 30-second server timeout.** It also applied to load batches and, for Memgraph, to PageRank. No failures resulted.
 - **Idiomatic queries differ.** Semantics were fixed, but each engine used its normal syntax: Cypher `WITH DISTINCT`, Memgraph `*BFS`, nGQL `GO … STEPS`, ArcadeDB `TRAVERSE`, Gremlin `repeat()`. The correctness checks confirm that all returned the same answers.
-- **ehgraph over Bolt** was measured separately. The measured build is impaired by noetl/ehgraph#33 [235], fixed after our runs by PR #35 (not re-measured) [^ed-16], and its shortest-path workload was incomplete (8 errors per host).
-- **One run per configuration.** Run-to-run variance was not measured. Treat small differences as ties.
+- **ehgraph over Bolt** was measured separately on `e53f879`, which includes the `TCP_NODELAY` fix for noetl/ehgraph#33 (PR #35) [235][^r6-1]. At size S its shortest-path workload was incomplete (8 errors per host). At size M the container was OOM-killed during the single-write workload on both hosts, so there is no M result (Section 3.9).
+- **Run-to-run variation is material.** Revision 6 is one fresh run per configuration. Compared with the 2026-12-09 runs, several metrics of engines with identical images moved by up to about 5× (Section 3.12). Treat small differences as ties, and confirm any difference that matters for a decision with repeated runs.
 
 ### 3.11 Limitations and next steps
 
@@ -1718,10 +1802,11 @@ ehgraph's optional Bolt listener was measured at size S on both hosts, using the
 
 - **Single node only.** No cluster, replication or HA failover was tested.
 - **Durability not normalised.** ehgraph, Neo4j and JanusGraph sync on every commit by default; Memgraph, FalkorDB, NebulaGraph and ArcadeDB do not (Section 3.3). Write results compare different guarantees.
-- **Some engine versions are older than the latest.** NebulaGraph 3.8.0 dates from May 2024; it is still the release marked "Latest" on the project's GitHub releases page [245]. Versions used for the others: Neo4j CE 5.26.35, Memgraph 3.9.0, FalkorDB 4.22.6, ArcadeDB 26.12.1, JanusGraph 1.2.0, ehgraph 0.1.0 (image `e709836`) (Section 3.2). Latest releases as of 11 Dec 2026: Neo4j 2026.11.0 (10 Dec) and 5.26.35 LTS (8 Dec) [^vg1-20][^vg1-21]; Memgraph 3.15.0 (9 Dec) [^vg1-22]; FalkorDB 6.2.1 marked Latest, with 4.24.0 (10 Dec) on the 4.x line [^vg1-23]; ArcadeDB 26.12.1 [^vg1-24]; JanusGraph 1.2.0 [^vg1-25]. Neo4j (on the 5.26 LTS line), ArcadeDB and JanusGraph were current; Memgraph and FalkorDB were not.
+- **Some engine versions are older than the latest.** NebulaGraph 3.8.0 dates from May 2024; it is still the release marked "Latest" on the project's GitHub releases page [245]. Versions used for the others: Neo4j CE 5.26.35, Memgraph 3.9.0, FalkorDB 4.22.6, ArcadeDB 26.12.1, JanusGraph 1.2.0, ehgraph 0.1.0 (image `e53f879`; `e709836` in the 2026-12-09 runs) (Section 3.2). Latest releases as of 11 Dec 2026: Neo4j 2026.11.0 (10 Dec) and 5.26.35 LTS (8 Dec) [^vg1-20][^vg1-21]; Memgraph 3.15.0 (9 Dec) [^vg1-22]; FalkorDB 6.2.1 marked Latest, with 4.24.0 (10 Dec) on the 4.x line [^vg1-23]; ArcadeDB 26.12.1 [^vg1-24]; JanusGraph 1.2.0 [^vg1-25]. Neo4j (on the 5.26 LTS line), ArcadeDB and JanusGraph were current; Memgraph and FalkorDB were not. The rerun deliberately kept the same pinned images for comparability.
 - **32-client results are client-bound for the fastest engines** (Sections 3.7 and 3.10).
-- **One run per configuration.** No repeat runs and no confidence intervals.
-- **Unexplained arm64 FalkorDB anomaly.** At M, FalkorDB's shortest-path median was lower on arm64 than on amd64 (7.38 against 28.2 ms), and its RSS after load was higher on arm64 (484 against 164 MiB). We have no explanation for either.
+- **Two runs, no repeats within a run.** One run per configuration on 2026-12-09 and one on 2026-12-13; no confidence intervals. The comparison in Section 3.12 shows material run-to-run variation.
+- **ehgraph over Bolt at size M has no result.** The container was OOM-killed on both hosts during single Cypher writes (Section 3.9).
+- **Unexplained FalkorDB host differences.** In the 2026-12-09 runs FalkorDB's M shortest-path median was lower on arm64 than on amd64 (7.38 against 28.2 ms); in the rerun it was not (7.61 against 5.70 ms). Its RSS after load at M was again higher on arm64 (543 against 153 MiB). We have no explanation for either.
 - **No TLS or authentication.** All benchmarks ran without TLS and without authentication.
 
 **Next steps.**
@@ -1730,6 +1815,43 @@ ehgraph's optional Bolt listener was measured at size S on both hosts, using the
 2. Cluster and HA tests (replication, failover, read scaling) for the shortlisted engines.
 3. Durability-normalised write tests (sync every commit on every engine, then the production setting).
 4. Repeated runs with confidence intervals.
+5. For ehgraph: a Bolt run at size M once the OOM during single Cypher writes is understood, first with the same 8 GiB limit.
+
+### 3.12 Rerun vs 2026-12-09
+
+Both result sets used the same harness, hosts, limits, client image, driver versions and, for every engine except ehgraph, the same image digests. Differences for the six other engines are therefore **run-to-run variation**; the data does not show their causes. Differences for ehgraph mix the code changes listed in Section 0 with the same variation, and the two cannot be separated from one run each, except where the change is far larger than any variation seen elsewhere (Bolt, Section 3.9).
+
+**Size M, 2026-12-09 → 2026-12-13** (p50 in ms unless noted)
+
+| Engine | Host | Bulk load (elements/s) | Single write | Point read | 3-hop | Shortest path | 1-hop ops/s, 32 clients |
+|---|---|---:|---:|---:|---:|---:|---:|
+| ehgraph (HTTP) | amd64 | 81,209 → 91,709 | 1.47 → 1.55 | 0.23 → 0.23 | 9.63 → 9.10 | 21.2 → 20.8 | 37,299 → 37,378 |
+| ehgraph (HTTP) | arm64 | 39,552 → 45,179 | 14.5 → 12.0 | 0.89 → 0.90 | 13.1 → 12.6 | 25.0 → 23.9 | 33,165 → 33,221 |
+| Neo4j CE | amd64 | 52,676 → 53,208 | 0.80 → 0.80 | 0.30 → 0.31 | 1.21 → 1.19 | 0.54 → 0.57 | 36,043 → 38,918 |
+| Neo4j CE | arm64 | 34,688 → 42,898 | 3.62 → 4.77 | 1.59 → 1.69 | 4.40 → 2.88 | 2.54 → 1.82 | 29,224 → 29,257 |
+| Memgraph | amd64 | 88,160 → 90,215 | 0.12 → 0.12 | 0.11 → 0.11 | 1.41 → 1.47 | 96.2 → 96.6 | 36,903 → 36,776 |
+| Memgraph | arm64 | 69,614 → 65,419 | 0.34 → 0.21 | 0.084 → 0.083 | 2.32 → 2.57 | 143 → 121 | 43,494 → 43,430 |
+| FalkorDB | amd64 | 35,091 → 35,295 | 0.11 → 0.10 | 0.068 → 0.067 | 2.00 → 0.96 | 28.2 → 5.70 | 75,501 → 71,205 |
+| FalkorDB | arm64 | 28,353 → 27,970 | 1.50 → 0.99 | 0.95 → 0.85 | 2.31 → 2.26 | 7.38 → 7.61 | 52,737 → 52,524 |
+| ArcadeDB | amd64 | 83,060 → 83,031 | 0.49 → 0.50 | 0.32 → 0.31 | 1.75 → 1.70 | 0.53 → 0.63 | 34,334 → 35,109 |
+| ArcadeDB | arm64 | 84,098 → 82,324 | 1.31 → 1.51 | 1.06 → 1.28 | 2.95 → 3.08 | 1.40 → 1.44 | 29,493 → 29,861 |
+| NebulaGraph | amd64 | 208,408 → 200,383 | 0.30 → 0.29 | 0.25 → 0.27 | 5.05 → 5.45 | 2.59 → 2.58 | 15,764 → 15,222 |
+| NebulaGraph | arm64 | 133,415 → 131,292 | 3.48 → 3.43 | 2.04 → 2.12 | 12.9 → 13.2 | 6.67 → 6.91 | 14,524 → 14,500 |
+| JanusGraph | amd64 | 27,687 → 27,925 | 0.91 → 0.97 | 0.39 → 0.35 | 11.3 → 10.4 | 3,987 → 2,913 | 5,629 → 22,769 |
+| JanusGraph | arm64 | 23,760 → 23,764 | 7.51 → 7.98 | 2.58 → 2.79 | 19.2 → 19.1 | 3,678 → 3,513 | 13,828 → 13,662 |
+
+**Per engine:**
+
+- **ehgraph (HTTP).** Point, 1-hop, 3-hop and shortest-path medians and 32-client throughput at M were within 6% of the earlier run on both hosts. Bulk load was higher on amd64 (M 81,209 → 91,709 and S 67,707 → 112,201 elements/s), and so was 32-client throughput at S on amd64 (30,726 → 37,460 ops/s). arm64 single writes moved in both directions (M 14.5 → 12.0 ms, S 14.1 → 16.4 ms). These changes cannot be attributed to code or to variation from one run each. ehgraph remained the slowest engine on single writes, at both sizes and on both hosts.
+- **ehgraph over Bolt.** At size S, read medians fell from about 41 ms to 0.12 ms (amd64 point read) and single Cypher writes from 250 ms to 1.55 ms (amd64), far beyond any variation seen for the other engines; this is the effect of the `e53f879` build (Section 3.9). Size M, not run before, failed with an OOM kill.
+- **FalkorDB (unchanged image).** amd64 M shortest-path median 28.2 → 5.70 ms, 3-hop median 2.00 → 0.96 ms and PageRank 1.56 → 0.55 s; amd64 S 32-client throughput 50,962 → 73,976 ops/s.
+- **JanusGraph (unchanged image).** amd64 M 32-client throughput 5,629 → 22,769 ops/s (8 clients: 4,878 → 15,308 ops/s); amd64 M shortest path 3,987 → 2,913 ms p50 and 9,534 → 3,188 ms p99; PageRank 93.2 → 86.2 s.
+- **NebulaGraph (unchanged image).** amd64 S bulk load 74,416 → 20,045 elements/s, while amd64 M load stayed close (208,408 → 200,383).
+- **Neo4j CE (unchanged image).** arm64 M: bulk load 34,688 → 42,898 elements/s, 3-hop 4.40 → 2.88 ms, shortest path 2.54 → 1.82 ms, single write 3.62 → 4.77 ms. arm64 S bulk load 28,806 → 35,153 elements/s.
+- **Memgraph (unchanged image).** arm64 M shortest path 143 → 121 ms and single write 0.34 → 0.21 ms; the other amd64 M figures in the table above changed by less than 5%, but 8-client throughput at M rose from 24,409 to 33,124 ops/s.
+- **ArcadeDB (unchanged image).** amd64 S bulk load 48,431 → 55,298 elements/s; arm64 M point read 1.06 → 1.28 ms; arm64 M data volume after load 95.9 → 133 MiB.
+
+**What held in both runs.** FalkorDB had the highest 32-client throughput on both hosts at M. NebulaGraph loaded fastest at M on both hosts. Neo4j and ArcadeDB had the two lowest shortest-path medians at M on amd64 (their order swapped), and ArcadeDB the lowest on arm64. JanusGraph had the slowest shortest path. ehgraph (HTTP) had the slowest single writes and the highest data-driven memory. Every engine except ehgraph over Bolt passed every correctness check. These are the findings the rest of this report relies on.
 
 ---
 
@@ -1764,7 +1886,7 @@ For each product: implementation language and runtime (with performance and secu
 
 **Language and runtime.** GitHub reports the repository as Rust (980,791 bytes), Python (125,491), Shell (105,260) and Dockerfile (3,403) [^ed-1]. The Python and Shell code is benchmark and operations tooling; the engine is a Rust workspace of eight crates (edition 2021, `rust-version = "1.83"`) on the Tokio async runtime with the axum HTTP stack [^ed-2]. It runs as one native process or embedded in a host process [^ed-3]. There is no garbage collector and no JIT warm-up. The trade-off sits elsewhere: the whole graph of every namespace is kept in memory, and the report measured the highest data-driven RSS of the seven engines (Section 3.8; §5.12). Memory safety: safe Rust by default. `unsafe` appears in `lock.rs` for the `libc::flock` data-directory lock [^ed-4]. We did not audit every file. Supply chain: 237 crates in `Cargo.lock` [^ed-5]. Direct dependencies include Arrow 53, Tokio, axum, `ureq` with TLS (for the backup client) and `jsonwebtoken` [^ed-2]. CI runs `cargo fmt`, `clippy -D warnings` and `cargo test` only; no `cargo audit`/`cargo deny` step is configured [^ed-6]. The repository lists no published security advisories [^ed-7].
 
-**Library and feature health.** Workspace version 0.1.0, `publish = false` (not on crates.io) [^ed-2]. There are no GitHub releases [^ed-8]. The repository is not archived; the last push was 2026-12-10 [^ed-9]. The latest commits (2026-12-10) are the evaluation harness and the Bolt `TCP_NODELAY` fix [^ed-10]. ehgraph has no own drivers. It relies on the official Neo4j drivers over Bolt and on plain HTTP/MCP clients [^ed-11][^ed-12]. Health verdict: active, single-project, pre-1.0, no release cadence.
+**Library and feature health.** Workspace version 0.1.0, `publish = false` (not on crates.io) [^ed-2]. There are no GitHub releases [^ed-8]. The repository is not archived; as of 2026-12-11 the last push was 2026-12-10 [^ed-9], and the latest commits were the evaluation harness and the Bolt `TCP_NODELAY` fix [^ed-10]. PRs #37, #38, #40 and #41 (incremental head-view updates, write-skew detection, an indexed commit-time conflict check, background compaction) were merged on 2026-12-12 and 2026-12-13; the revision 6 rerun image `e53f879` includes them [^r6-3][^r6-4][^r6-5][^r6-6]. ehgraph has no own drivers. It relies on the official Neo4j drivers over Bolt and on plain HTTP/MCP clients [^ed-11][^ed-12]. Health verdict: active, single-project, pre-1.0, no release cadence.
 
 **Algorithms.** No algorithm library. Built in are only `shortestPath` / `allShortestPaths` (one relationship pattern) and variable-length paths in Cypher [^ed-11]. `CALL` procedures are "❌ TODO" [^ed-11]. No centrality, community, similarity, embedding or vector features are documented. One Apache-2.0 codebase; no OSS/EE split [^ed-9]. Roadmap: the wiki lists GQL syntax (`ANY SHORTEST`, quantified paths), subqueries, Bolt TLS and read replicas [^ed-13][^ed-11]. No graph-algorithm roadmap is documented.
 
@@ -1779,14 +1901,14 @@ For each product: implementation language and runtime (with performance and secu
 | Bolt 5.0 / 4.4 (off unless `[bolt]` is set) | Binary PackStream | **None**: "plaintext: loopback, or put TLS in front"; TLS is "❌ TARGET" | `HELLO` credentials mapped to an ehgraph token [^ed-11][^ed-15] |
 
 - **Security.** No native TLS or mTLS on any listener [^ed-11]. Plaintext is the only mode, so tokens cross the wire in clear unless a TLS proxy or loopback is used. The Bolt listener has no routing (`bolt://` only) [^ed-11]. Verdict: **adequate for production only on loopback or behind a TLS-terminating proxy or service-mesh mTLS**, with tokens kept out of plaintext networks. This matches §1.3.
-- **Performance.** Bolt is a binary, pipelined protocol; the Neo4j Python driver pipelines RUN+PULL [^ed-16]. HTTP/MCP are JSON request/response. The report's Bolt figures (41–60 ms medians, Section 3.9) came from noetl/ehgraph#33: the listener did not set `TCP_NODELAY`, so Nagle plus delayed ACK added about 40 ms per request [^ed-17]. **#33 was closed on 2026-12-10 by PR #35**, merged the same day, which calls `set_nodelay(true)` after `accept()` [^ed-17][^ed-16]. The PR reports Bolt point-read p50 falling from about 41 ms to 0.10 ms on amd64 loopback (project-published; 2,000-node graph, not our harness) [^ed-16]. The fix is in `bolt.rs` on `main` [^ed-15]. It is not in a release (there are none) [^ed-8], and it postdates the measured image `e709836`. Our Bolt numbers therefore describe the pre-fix build. The slow single Cypher write (~240 ms) is "not addressed" by PR #35 [^ed-16].
+- **Performance.** Bolt is a binary, pipelined protocol; the Neo4j Python driver pipelines RUN+PULL [^ed-16]. HTTP/MCP are JSON request/response. The Bolt figures of the 2026-12-09 runs (41–60 ms medians on image `e709836`) came from noetl/ehgraph#33: the listener did not set `TCP_NODELAY`, so Nagle plus delayed ACK added about 40 ms per request [^ed-17]. **#33 was closed on 2026-12-10 by PR #35**, merged the same day, which calls `set_nodelay(true)` after `accept()` [^ed-17][^ed-16]. The PR reported Bolt point-read p50 falling from about 41 ms to 0.10 ms on amd64 loopback (2,000-node graph, not our harness) [^ed-16]. The fix is in `bolt.rs` on `main` [^ed-15]; it is not in a release (there are none) [^ed-8]. **Our revision 6 rerun on `e53f879` includes the fix** and measured Bolt point-read p50 at 0.12 ms (amd64) and 0.60 ms (arm64) at size S, against 41.1 and 41.9 ms before, and 32-client 1-hop throughput of 46,499 and 39,298 ops/s, against 769 and 763 (Section 3.9). The slow single Cypher write (~240 ms) that PR #35 did "not address" [^ed-16] was tracked as #36 (the head view was rebuilt on every Cypher write); PR #37 advances the cached head view incrementally on commits and PR #41 adds background compaction and single-flight coalesced rebuilds [^r6-7][^r6-3][^r6-6]. On `e53f879`, single Cypher writes over Bolt took 1.55 ms p50 (amd64) and 12.9 ms (arm64) at size S, against 250 and 271 ms before, about as fast as `graph.upsert` over HTTP on amd64 and faster on arm64 (1.54 and 16.4 ms). At size M, however, the Bolt run was OOM-killed during the single-write workload on both hosts, so Bolt performance at M is unmeasured (Section 3.9).
 
 #### Neo4j
 
 **Language and runtime.**
 - The public `neo4j/neo4j` repository is Java (70.0 % of bytes) and Scala (29.2 %) by GitHub's language count [^ea-1]. It builds with JDK 21. It holds Community Edition only. Enterprise Edition "includes additional closed-source components _not available in this repository_" [^ea-2]. Enterprise internals are therefore not publicly inspectable.
 - Runtime: one JVM process. Memory is split into the JVM heap, which is "managed automatically by a garbage collector", and off-heap native memory, including the page cache (`server.memory.pagecache.size`) [^ea-3].
-- Performance trade-off: the docs recommend setting the initial and maximum heap to the same value "to avoid unwanted full garbage collection pauses" [^ea-3]. Heap and page cache are reserved up front. That matches the report's footprint: at M, 3,635 MiB of the 3,824 MiB RSS was already resident when idle (§3.8, §5.3). JIT warm-up applies (JVM). We found no Neo4j-published warm-up figure.
+- Performance trade-off: the docs recommend setting the initial and maximum heap to the same value "to avoid unwanted full garbage collection pauses" [^ea-3]. Heap and page cache are reserved up front. That matches the report's footprint: at M, 3,632 MiB of the 3,833 MiB RSS was already resident when idle (§3.8, §5.3). JIT warm-up applies (JVM). We found no Neo4j-published warm-up figure.
 - Security trade-off: Java is memory-safe, except for off-heap and native code paths. The engine pulls in a large Maven dependency tree (for example the Scala 2.13 runtime and snappy-java, declared in `pom.xml`) [^ea-2], so supply-chain exposure follows JVM library CVEs. Neo4j runs a Trust Center with a "Responsible Disclosure" route and a "Trust Center Updates" feed that lists security statements on third-party CVEs [^ea-4]. The GitHub repository publishes no security advisories (0 as of 2026-12-11) [^ea-5].
 
 **Library and feature health.**
@@ -1835,13 +1957,13 @@ For each product: implementation language and runtime (with performance and secu
 - Performance:
   - Bolt is binary and streams records lazily. The driver's fetch size bounds memory, and parallelism is "limited by the number of available connections" in the driver pool [^ea-30].
   - HTTP/JSON adds encoding overhead, but we did not measure it.
-  - The report's Bolt numbers are 0.30 ms point and 0.37 ms 1-hop p50 (amd64, M), and 36,043 ops/s at 32 clients, probably client-limited (§3.7, §5.3).
+  - The report's Bolt numbers are 0.31 ms point and 0.37 ms 1-hop p50 (amd64, M), and 38,918 ops/s at 32 clients, probably client-limited (§3.7, §5.3).
 
 #### Memgraph
 
 **Language and runtime.**
 - `memgraph/memgraph` is C++ (66.6 % of bytes) with Python (18.1 %) and a small Rust share (0.7 %) by GitHub's count [^ea-31]. It runs as one native process. No JVM or GC pauses. Memory is allocated through jemalloc. The instance cap is `--memory-limit` (MiB), with per-query `QUERY MEMORY` and per-procedure `PROCEDURE MEMORY` limits. MVCC deltas are freed by storage GC every `--storage-gc-cycle-sec` (30 s default) [^ea-32].
-- Performance trade-off: no JIT warm-up and a small idle footprint. The report measured 527 MiB idle and 811 MiB RSS after load at M (§3.8, §5.4). The whole graph must fit in RAM in the default `IN_MEMORY_TRANSACTIONAL` mode (§5.4).
+- Performance trade-off: no JIT warm-up and a small idle footprint. The report measured 526 MiB idle and 800 MiB RSS after load at M (§3.8, §5.4). The whole graph must fit in RAM in the default `IN_MEMORY_TRANSACTIONAL` mode (§5.4).
 - Security trade-off: C++ is not memory-safe. Memory-corruption bugs are possible in the engine and in native query modules. The docs warn that unhandled C++ exceptions "can crash the Memgraph instance" [^ea-33]. The repository has no `SECURITY.md` ("This project has not set up a SECURITY.md file yet") [^ea-34]. It publishes no GitHub security advisories (0 as of 2026-12-11) [^ea-35]. A FIPS Docker image exists (v3.14.0 notes) [^ea-36].
 
 **Library and feature health.**
@@ -1892,7 +2014,7 @@ For each product: implementation language and runtime (with performance and secu
   - Verdict: adequate for production when TLS certificates are set, users are created (otherwise there is no auth), and the monitoring port is firewalled. RBAC needs Enterprise (§1.3). Missing Bolt mTLS is a gap for zero-trust designs.
 - Performance:
   - Bolt is binary with streaming pulls. With the Neo4j drivers, pooling is done by the driver [^ea-43][^ea-30].
-  - The report measured the lowest arm64 point-read median (0.084 ms) and 36,903 ops/s at 32 clients on amd64 (§5.4).
+  - The report measured the lowest arm64 point-read median (0.083 ms) and 36,776 ops/s at 32 clients on amd64 (§5.4).
 
 #### FalkorDB
 
@@ -1900,7 +2022,7 @@ For each product: implementation language and runtime (with performance and secu
 - Since 6.0 the engine is Rust: "FalkorDB 6.0 is the first release of the new FalkorDB engine, written in Rust. It replaces the C engine that shipped in every 4.x release" [^ea-58]. The `main` branch is Rust (45.2 % of bytes), Python (37.4 %, tests), Gherkin (10.0 %) and C (6.2 %) by GitHub's count [^ea-59]. The README calls it "the Rust implementation of FalkorDB", built as a Redis module, "using GraphBLAS sparse matrices" [^ea-60].
 - The 4.x C engine is still maintained in parallel. 4.22.6 (benchmarked in §3) and 4.24.0 (2026-12-10) are 4.x releases [^ea-61].
 - Runtime: a shared library loaded into a Redis or Valkey server process (§5.5). No GC; memory comes from the host server's allocator. Limits include `QUERY_MEM_CAPACITY` and a QuickJS heap cap (`JS_HEAP_SIZE`, 256 MB) for UDFs. `THREAD_COUNT` defaults to the number of logical cores [^ea-62].
-- Performance trade-off: no warm-up and a very small footprint. The report measured 164 MiB RSS at M on amd64 (§3.8, §5.5).
+- Performance trade-off: no warm-up and a very small footprint. The report measured 153 MiB RSS at M on amd64 (§3.8, §5.5).
 - Security trade-off:
   - The Rust core is memory-safe outside `unsafe`/FFI. It links C libraries as git submodules: GraphBLAS, LAGraph, and a FalkorDB fork of RediSearch [^ea-63].
   - The crate is built against the Redis module API through `valkey-module`. CI enforces Clippy lints [^ea-64]. The repository also carries `fuzz` and `proofs` directories [^ea-63].
@@ -1941,7 +2063,7 @@ For each product: implementation language and runtime (with performance and secu
 - Vector, full-text and range indexes are built in. Full-text indexes "leverage RediSearch capabilities" [^ea-80].
 - Similarity algorithms, node embeddings and GNNs: not documented as built-in algorithms [^ea-79].
 - Published roadmap (6.0 release notes): A* with k-shortest variant, Customizable Contraction Hierarchies, and Leiden/Louvain community detection "have not shipped in any release" and "are being ported to the new engine" [^ea-58]. The docs already list A* and CCH [^ea-79][^ea-80], so check the engine version before relying on them.
-- The report measured PageRank at 1.56 s at M (4.22.6, default parameters) (§5.5).
+- The report measured PageRank at 0.55 s at M (4.22.6, default parameters; 1.56 s in the 2026-12-09 runs) (§5.5).
 
 **Extensibility.**
 - UDFs in JavaScript (`GRAPH.UDF LOAD/LIST/DELETE/FLUSH`) [^ea-81], run on an embedded QuickJS engine bounded by `JS_HEAP_SIZE` and `JS_STACK_SIZE` [^ea-62]. "UDFs are not allowed to modify the graph in any way" [^ea-81].
@@ -1966,7 +2088,7 @@ For each product: implementation language and runtime (with performance and secu
   - RESP supports client pipelining: several commands are sent without waiting for each reply [^ea-87].
   - Result sets are capped by `RESULTSET_SIZE` (10,000 by default) [^ea-62].
   - Client pooling is the Redis client library's job.
-  - The report measured the highest 32-client throughput (75,501 ops/s amd64) with the lowest client CPU (9.30 cores) (§3.7, §5.5).
+  - The report measured the highest 32-client throughput (71,205 ops/s amd64) with the client using 8.63 cores, well below the client limit (§3.7, §5.5).
 
 #### NebulaGraph
 
@@ -1974,7 +2096,7 @@ Scope: open-source 3.8.x (what the report benchmarked). The closed Enterprise 5.
 
 **Language and runtime.**
 - The `vesoft-inc/nebula` repository is C++ 65.9 %, Gherkin 28.3 % (test features), Python 2.7 %, CMake 1.4 %, Yacc 0.9 % by GitHub byte count [^eb-1]. It compiles to native binaries (`graphd`, `metad`, `storaged`); building needs g++ ≥ 8.5.0 and CMake ≥ 3.14.0 [^eb-2]. Services and clients talk over fbthrift RPC; the IDL files are `common`, `graph`, `meta`, `raftex` and `storage.thrift` [^eb-3].
-- Performance: no GC and no JVM warm-up. Memory is bounded by a built-in memory tracker (`memory_tracker_limit_ratio`, default 0.8, plus periodic memory purge) [^eb-4]. The vendor sizes production nodes at 48 cores, 256 GB RAM and NVMe SSD [^eb-2]. The report measured 320 MiB RSS at size M (§3.8).
+- Performance: no GC and no JVM warm-up. Memory is bounded by a built-in memory tracker (`memory_tracker_limit_ratio`, default 0.8, plus periodic memory purge) [^eb-4]. The vendor sizes production nodes at 48 cores, 256 GB RAM and NVMe SSD [^eb-2]. The report measured 313 MiB RSS at size M on amd64 (§3.8).
 - Security: C++ offers native memory control but no language-level memory safety; CISA and partner agencies recommend memory-safe languages to remove this class of bug [^eb-5]. The repository has no published GitHub security advisories [^eb-6]. Supply chain: a C++ third-party toolchain plus RocksDB-based storage; no SBOM or vendor security-bulletin page was found.
 
 **Library and feature health.**
@@ -2004,7 +2126,7 @@ Scope: open-source 3.8.x (what the report benchmarked). The closed Enterprise 5.
 | HTTP gateway (`nebula-http-gateway`) | Optional REST bridge | Stale since 2023 [^eb-20] | HTTP/JSON |
 
 - Verdict: adequate for production **when configured with** `enable_authorize=true`, `enable_ssl=true` (covers client↔graphd and graphd/metad/storaged traffic [^eb-26]) and network isolation. The plaintext and auth-off defaults are a real risk; the report's harness ran in that state (§1.3).
-- Measured tie-in: over Thrift the report saw 1-hop throughput peak at 8 clients and the highest p99 at 32 clients (62.0 ms amd64) with a server-side limit (§5.2). No TLS overhead was measured.
+- Measured tie-in: over Thrift the report saw 1-hop throughput peak at 8 clients and the highest p99 at 32 clients (63.6 ms amd64) with a server-side limit (§5.2). No TLS overhead was measured.
 
 #### TigerGraph
 
@@ -2047,7 +2169,7 @@ Desk research only; TigerGraph was not run (licence, report §2.4). The engine i
 
 **Language and runtime.**
 - `JanusGraph/janusgraph` is Java 99.2 % (Shell 0.5 %, Groovy 0.2 %) [^eb-45]. It runs on the JVM, embedded or as JanusGraph Server, which "uses the Gremlin Server engine" [^eb-46]. 1.2.0 makes Java 11 the minimum and supports Java 17, 21 and 25 [^eb-47].
-- Performance: heap sizing and GC are operator tasks. The report measured the highest RSS of seven engines (5,470 MiB at M, heap set to 60 % of the limit) (§5.7). 1.2.0 adds an optional Gremlin pool on virtual threads (Java 24+) [^eb-46]. Storage and index run in separate systems (Cassandra/ScyllaDB/HBase/Bigtable/BerkeleyDB JE; Elasticsearch/OpenSearch, Solr, Lucene) [^eb-48][^eb-49], so footprint is the sum of several services.
+- Performance: heap sizing and GC are operator tasks. The report measured the highest RSS of seven engines (5,528 MiB at M, heap set to 60 % of the limit) (§5.7). 1.2.0 adds an optional Gremlin pool on virtual threads (Java 24+) [^eb-46]. Storage and index run in separate systems (Cassandra/ScyllaDB/HBase/Bigtable/BerkeleyDB JE; Elasticsearch/OpenSearch, Solr, Lucene) [^eb-48][^eb-49], so footprint is the sum of several services.
 - Security: Java is a managed, garbage-collected language, so the engine avoids the memory-corruption bug class that CISA's memory-safety guidance targets [^eb-5]. The dependency footprint is large: TinkerPop, Groovy, Netty plus the chosen backend clients. GitHub shows "There aren't any published security advisories"; reports go privately to the TSC [^eb-50]. The main residual risk is remote Gremlin script execution (see Extensibility).
 
 **Library and feature health.**
@@ -2076,7 +2198,7 @@ Desk research only; TigerGraph was not run (licence, report §2.4). The engine i
 | Gremlin over HTTP (`HttpChannelizer` or `WsAndHttpChannelizer`) [^eb-46] | Scripts via REST | HTTP Basic auth handler [^eb-46]; same TLS settings [^eb-58] | HTTP/JSON or GraphBinary; request size bounded by `maxContentLength` (65,536 bytes in the shipped config) [^eb-59] |
 
 - Verdict: adequate for production **when configured with** `ssl.enabled=true` (ideally `needClientAuth=REQUIRE`), an authenticator, a custom `Authorizer` or script sandbox, and TLS to the storage and index backends. The shipped defaults are plaintext, unauthenticated and bound to all interfaces [^eb-59].
-- Measured tie-in: the report's harness used Gremlin with no auth or TLS. 32-client throughput was 5,629 ops/s at M on amd64, server-limited (§5.7). Protocol overhead was not isolated from the BerkeleyDB backend.
+- Measured tie-in: the report's harness used Gremlin with no auth or TLS. 32-client throughput at M on amd64 was 5,629 ops/s in the 2026-12-09 runs (server-limited) and 22,769 ops/s in the rerun with the same image (§3.12, §5.7). Protocol overhead was not isolated from the BerkeleyDB backend.
 
 #### ArcadeDB
 
@@ -2159,7 +2281,7 @@ Desk research only; TigerGraph was not run (licence, report §2.4). The engine i
   - The recent advisory volume on the wire-protocol plugins [^ec-4].
 - **Performance.**
   - gRPC (binary, HTTP/2, streaming) and Bolt (binary) avoid JSON overhead.
-  - The report's benchmark used the HTTP/JSON API with HTTP Basic on every request (§1.3 table), so its measured latencies include JSON and HTTP overhead. Even so, ArcadeDB had the lowest shortest-path median (0.53 ms, amd64 M).
+  - The report's benchmark used the HTTP/JSON API with HTTP Basic on every request (§1.3 table), so its measured latencies include JSON and HTTP overhead. Even so, ArcadeDB had a sub-millisecond shortest-path median (0.63 ms, amd64 M, second to Neo4j's 0.57 ms) and the lowest on arm64 (1.44 ms).
   - No connection pooling is documented on the server side. Bolt pooling is client-driver behaviour.
 
 #### Stardog
@@ -2815,20 +2937,20 @@ Each profile follows the same structure. Statements about edition gating are tak
 **Measured results (NebulaGraph OSS 3.8.0, single pod; Section 3).**
 
 - **Correctness.** Passed every correctness check on both hosts and at both sizes.
-- **Bulk load.** Fastest of the seven engines: 208,408 elements/s at M on amd64 and 133,415 on arm64.
-- **Reads (amd64, M).** Mid-field: point 0.25 ms, 1-hop 0.33 ms, 3-hop 5.05 ms and shortest path 2.59 ms (p50). On arm64 the medians were 2.04, 2.27, 12.9 and 6.67 ms.
+- **Bulk load.** Fastest of the seven engines: 200,383 elements/s at M on amd64 and 131,292 on arm64.
+- **Reads (amd64, M).** Mid-field: point 0.27 ms, 1-hop 0.35 ms, 3-hop 5.45 ms and shortest path 2.58 ms (p50). On arm64 the medians were 2.12, 2.25, 13.2 and 6.91 ms.
 - **Concurrency.**
-  - 1-hop throughput peaked at 8 clients (19,477 ops/s on amd64) and fell at 32 clients (15,764 ops/s).
-  - The client used only 2.92 cores, so the limit was on the server side.
-  - Its p99 at 32 clients was the highest of the seven: 62.0 ms (amd64) and 46.8 ms (arm64).
-- **Writes.** 0.30 ms p50 on amd64 and 3.48 ms on arm64. NebulaGraph does not sync its WAL on every write by default (Section 3.3), and nGQL sends each write as two statements in one request.
-- **Footprint at M.** 320 MiB RSS and 172 MiB disk (amd64).
+  - 1-hop throughput peaked at 8 clients (19,580 ops/s on amd64) and fell at 32 clients (15,222 ops/s).
+  - The client used only 2.79 cores, so the limit was on the server side.
+  - Its p99 at 32 clients was the highest of the seven: 63.6 ms (amd64) and 46.9 ms (arm64).
+- **Writes.** 0.29 ms p50 on amd64 and 3.43 ms on arm64. NebulaGraph does not sync its WAL on every write by default (Section 3.3), and nGQL sends each write as two statements in one request.
+- **Footprint at M.** 313 MiB RSS and 172 MiB disk (amd64).
 - **Timeouts** are enforced only by the client.
 - **ehgraph versus NebulaGraph (measured):**
-  - ehgraph had lower point and 1-hop medians on both hosts (amd64 M: 0.23 against 0.25 ms and 0.26 against 0.33 ms; arm64 M: 0.89 against 2.04 ms and 0.99 against 2.27 ms).
-  - ehgraph more than doubled NebulaGraph's 32-client throughput (37,299 against 15,764 ops/s on amd64).
-  - NebulaGraph was faster on 3-hop (5.05 against 9.63 ms) and shortest path (2.59 against 21.2 ms).
-  - NebulaGraph loaded faster and used much less memory (320 against 4,080 MiB at M).
+  - ehgraph had lower point and 1-hop medians on both hosts (amd64 M: 0.23 against 0.27 ms and 0.27 against 0.35 ms; arm64 M: 0.90 against 2.12 ms and 0.96 against 2.25 ms).
+  - ehgraph more than doubled NebulaGraph's 32-client throughput (37,378 against 15,222 ops/s on amd64).
+  - NebulaGraph was faster on 3-hop on amd64 (5.45 against 9.10 ms; on arm64 ehgraph was slightly faster, 12.6 against 13.2 ms) and on shortest path (2.58 against 20.8 ms).
+  - NebulaGraph loaded faster and used much less memory (313 against 4,119 MiB at M).
 
 ### 5.3 Neo4j
 
@@ -2900,24 +3022,24 @@ Each profile follows the same structure. Statements about edition gating are tak
 **Measured results (Neo4j Community 5.26.35; Section 3).**
 
 - **Correctness.** Passed every correctness check on both hosts and at both sizes.
-- **Deep traversal.** The strongest engine for deep traversal in our runs.
-  - On amd64 at M it had the lowest 3-hop median (1.21 ms) and the lowest shortest-path p99 (0.83 ms, median 0.54 ms).
-  - Its shortest-path p99 was also the lowest of the seven on arm64 (3.91 ms).
-- **Simple reads (amd64, M).** Point 0.30 ms and 1-hop 0.37 ms (p50).
-- **Concurrency.** 32-client 1-hop throughput was 36,043 ops/s (amd64) and 29,224 ops/s (arm64). On amd64 the client used 17.5 cores, so the result is probably client-limited (Section 3.7).
-- **Writes.** 0.80 ms p50 / 1.80 ms p99 (amd64) and 3.62 / 9.08 ms (arm64), with the transaction log made durable on each commit.
-- **Bulk load.** 52,676 elements/s (amd64) and 34,688 (arm64).
+- **Deep traversal.** Among the strongest engines for deep traversal in our runs.
+  - On amd64 at M it had the lowest shortest-path median and p99 (0.57 ms and 0.78 ms) and the second-lowest 3-hop median (1.19 ms, after FalkorDB's 0.96 ms; Neo4j had the lowest 3-hop median in the 2026-12-09 runs).
+  - Its shortest-path p99 was also the lowest of the seven on arm64 (2.68 ms).
+- **Simple reads (amd64, M).** Point 0.31 ms and 1-hop 0.37 ms (p50).
+- **Concurrency.** 32-client 1-hop throughput was 38,918 ops/s (amd64) and 29,257 ops/s (arm64). On amd64 the client used 18.4 cores, so the result is probably client-limited (Section 3.7).
+- **Writes.** 0.80 ms p50 / 1.53 ms p99 (amd64) and 4.77 / 9.59 ms (arm64), with the transaction log made durable on each commit.
+- **Bulk load.** 53,208 elements/s (amd64) and 42,898 (arm64).
 - **Footprint at M.**
-  - RSS was 3,824 MiB, of which 3,635 MiB was already resident when idle: the configured heap and page cache.
+  - RSS was 3,833 MiB, of which 3,632 MiB was already resident when idle: the configured heap and page cache.
   - Disk was 900 MiB, of which 516 MiB was present before load.
 - **PageRank.** Not available in Community (no GDS).
 - **ehgraph versus Neo4j (measured).** Both make every commit durable, so this is the closest like-for-like write comparison in the test.
-  - Neo4j's single writes were faster (0.80 against 1.47 ms on amd64; 3.62 against 14.5 ms on arm64).
-  - Neo4j was much faster on 3-hop (1.21 against 9.63 ms) and shortest path (0.54 against 21.2 ms).
-  - ehgraph had lower point and 1-hop medians on both hosts (amd64: 0.23 against 0.30 ms and 0.26 against 0.37 ms).
-  - 32-client throughput was similar (37,299 against 36,043 ops/s on amd64; 33,165 against 29,224 on arm64).
-  - ehgraph loaded faster (81,209 against 52,676 elements/s on amd64).
-  - RSS was similar at M (4,080 against 3,824 MiB), for different reasons: ehgraph's grows with the data, while Neo4j's is mostly pre-reserved.
+  - Neo4j's single writes were faster (0.80 against 1.55 ms on amd64; 4.77 against 12.0 ms on arm64).
+  - Neo4j was much faster on 3-hop (1.19 against 9.10 ms) and shortest path (0.57 against 20.8 ms).
+  - ehgraph had lower point and 1-hop medians on both hosts (amd64: 0.23 against 0.31 ms and 0.27 against 0.37 ms).
+  - 32-client throughput was similar (37,378 against 38,918 ops/s on amd64; 33,221 against 29,257 on arm64).
+  - ehgraph loaded faster (91,709 against 53,208 elements/s on amd64).
+  - RSS was similar at M (4,119 against 3,833 MiB), for different reasons: ehgraph's grows with the data, while Neo4j's is mostly pre-reserved.
 
 ### 5.4 Memgraph
 
@@ -2962,21 +3084,21 @@ Each profile follows the same structure. Statements about edition gating are tak
 
 - **Correctness.** Passed every correctness check on both hosts and at both sizes.
 - **Short reads.** Among the fastest engines for short reads.
-  - On amd64 at M: point 0.11 ms, 1-hop 0.16 ms, 2-hop 0.16 ms and 3-hop 1.41 ms (p50).
-  - Its point-read median on arm64 (0.084 ms) was the lowest of any engine on that host.
-- **Shortest path was slow.** The median was 96.2 ms (amd64) and 143 ms (arm64) at M, against 4.91 ms and 7.51 ms at S.
+  - On amd64 at M: point 0.11 ms, 1-hop 0.16 ms, 2-hop 0.15 ms and 3-hop 1.47 ms (p50).
+  - Its point-read median on arm64 (0.083 ms) was the lowest of any engine on that host.
+- **Shortest path was slow.** The median was 96.6 ms (amd64) and 121 ms (arm64) at M, against 4.67 ms and 6.86 ms at S.
 - **Concurrency.**
-  - 32-client throughput was 36,903 ops/s on amd64 (client: 14.1 cores).
-  - On arm64 it reached 43,494 ops/s, second only to FalkorDB.
+  - 32-client throughput was 36,776 ops/s on amd64 (client: 13.6 cores).
+  - On arm64 it reached 43,430 ops/s, second only to FalkorDB.
 - **Writes.** 0.12 ms p50 (amd64). By default the WAL is fsynced only every 100,000 transactions (Section 3.3).
-- **Bulk load.** 88,160 elements/s (amd64) and 69,614 (arm64).
+- **Bulk load.** 90,215 elements/s (amd64) and 65,419 (arm64).
 - **PageRank.** 0.91 s at M on amd64, with all three requested parameters honoured. Scores passed the accuracy check.
-- **Footprint at M.** 811 MiB RSS after load (527 MiB idle) and 141 MiB disk (amd64).
+- **Footprint at M.** 800 MiB RSS after load (526 MiB idle) and 141 MiB disk (amd64).
 - **ehgraph versus Memgraph (measured):**
   - Memgraph had lower point, 1-hop, 2-hop and 3-hop medians on both hosts.
-  - 32-client throughput was similar on amd64 (37,299 against 36,903 ops/s) but higher for Memgraph on arm64 (43,494 against 33,165).
-  - ehgraph's shortest-path median was lower (21.2 against 96.2 ms on amd64; 25.0 against 143 ms on arm64), but its p99 was higher (171 against 107 ms on amd64).
-  - Memgraph used much less memory (811 against 4,080 MiB).
+  - 32-client throughput was similar on amd64 (37,378 against 36,776 ops/s) but higher for Memgraph on arm64 (43,430 against 33,221).
+  - ehgraph's shortest-path median was lower (20.8 against 96.6 ms on amd64; 23.9 against 121 ms on arm64), but its p99 was higher (164 against 107 ms on amd64).
+  - Memgraph used much less memory (800 against 4,119 MiB).
   - Write latencies are not comparable, because ehgraph fsyncs every write.
 
 ### 5.5 FalkorDB
@@ -3027,23 +3149,23 @@ Each profile follows the same structure. Statements about edition gating are tak
 **Measured results (FalkorDB 4.22.6; Section 3).**
 
 - **Correctness.** Passed every correctness check on both hosts and at both sizes.
-- **Simple reads.** The fastest engine for simple reads on amd64. At M: point 0.068 ms, 1-hop 0.089 ms and 2-hop 0.10 ms (p50).
+- **Simple reads.** The fastest engine for simple reads on amd64. At M: point 0.067 ms, 1-hop 0.097 ms and 2-hop 0.10 ms (p50).
 - **Concurrency.**
-  - Highest 32-client throughput on both hosts: 75,501 ops/s (amd64) and 52,737 ops/s (arm64) at M.
-  - The client used 9.30 cores on amd64, well below the client limit seen for other engines.
-- **arm64.** Single-client latencies were much higher (point 0.95 ms, 1-hop 1.16 ms at M), in line with the host effect seen for all engines.
+  - Highest 32-client throughput on both hosts: 71,205 ops/s (amd64) and 52,524 ops/s (arm64) at M.
+  - The client used 8.63 cores on amd64, well below the client limit seen for other engines.
+- **arm64.** Single-client latencies were much higher (point 0.85 ms, 1-hop 0.99 ms at M), in line with the host effect seen for all engines.
 - **Deeper queries.**
-  - 3-hop was 2.00 ms (amd64).
-  - The shortest-path median rose from 1.38 ms at S to 28.2 ms at M on amd64. On arm64 it was 7.38 ms at M.
-- **Bulk load.** 35,091 elements/s (amd64), the second-slowest of the seven.
-- **Writes.** 0.11 ms p50 (amd64), with no AOF and RDB snapshots only (Section 3.3).
-- **PageRank.** 1.56 s at M on amd64, using FalkorDB's own defaults because the API takes no parameters. Scores passed the accuracy check.
-- **Footprint at M.** 164 MiB RSS (amd64) and 484 MiB (arm64). Disk was 0.00 MiB because no snapshot had been written; FalkorDB held no durable copy at measurement time.
+  - 3-hop was 0.96 ms (amd64), the lowest of the seven in the rerun (2.00 ms in the 2026-12-09 runs).
+  - The shortest-path median rose from 1.30 ms at S to 5.70 ms at M on amd64 (28.2 ms at M in the 2026-12-09 runs, with the same image; Section 3.12). On arm64 it was 7.61 ms at M.
+- **Bulk load.** 35,295 elements/s (amd64), the second-slowest of the seven.
+- **Writes.** 0.10 ms p50 (amd64), with no AOF and RDB snapshots only (Section 3.3).
+- **PageRank.** 0.55 s at M on amd64 (1.56 s in the 2026-12-09 runs), using FalkorDB's own defaults because the API takes no parameters. Scores passed the accuracy check.
+- **Footprint at M.** 153 MiB RSS (amd64) and 543 MiB (arm64). Disk was 0.00 MiB because no snapshot had been written; FalkorDB held no durable copy at measurement time.
 - **ehgraph versus FalkorDB (measured):**
-  - On amd64, FalkorDB had lower medians on every read workload except shortest path at M (ehgraph 21.2 against 28.2 ms).
-  - On arm64, ehgraph had slightly lower point and 1-hop medians (0.89 against 0.95 ms and 0.99 against 1.16 ms), and FalkorDB was faster on shortest path (7.38 against 25.0 ms).
-  - FalkorDB's 32-client throughput was about double ehgraph's on amd64 (75,501 against 37,299 ops/s).
-  - ehgraph loaded faster (81,209 against 35,091 elements/s) but used far more memory (4,080 against 164 MiB).
+  - On amd64, FalkorDB had lower medians on every read workload at M, in the rerun including shortest path (5.70 against 20.8 ms; in the 2026-12-09 runs ehgraph was lower, 21.2 against 28.2 ms).
+  - On arm64, ehgraph had a slightly lower 1-hop median (0.96 against 0.99 ms) and a slightly higher point-read median (0.90 against 0.85 ms), and FalkorDB was faster on shortest path (7.61 against 23.9 ms).
+  - FalkorDB's 32-client throughput was about double ehgraph's on amd64 (71,205 against 37,378 ops/s).
+  - ehgraph loaded faster (91,709 against 35,295 elements/s) but used far more memory (4,119 against 153 MiB).
 
 ### 5.6 Stardog
 
@@ -3126,20 +3248,21 @@ Each profile follows the same structure. Statements about edition gating are tak
 
 - **Correctness.** Passed every correctness check on both hosts and at both sizes. The BerkeleyDB backend is single-machine and does not represent a Cassandra or ScyllaDB deployment.
 - **Slowest engine on most workloads at M.**
-  - Bulk load: 27,687 elements/s (amd64) and 23,760 (arm64).
-  - 3-hop: 11.3 ms (amd64) and 19.2 ms (arm64).
-  - Shortest path: 3,987 ms p50 and 9,534 ms p99 (amd64), 3,678 ms p50 (arm64).
+  - Bulk load: 27,925 elements/s (amd64) and 23,764 (arm64).
+  - 3-hop: 10.4 ms (amd64) and 19.1 ms (arm64).
+  - Shortest path: 2,913 ms p50 and 3,188 ms p99 (amd64), 3,513 ms p50 (arm64).
 - **Concurrency.**
-  - 32-client throughput on amd64 fell from 25,501 ops/s at S to 5,629 ops/s at M, with the client using only 3.79 cores. The limit was on the server side.
-  - On arm64 it reached 13,828 ops/s at M.
-- **Writes.** 0.91 ms p50 (amd64). With the BerkeleyDB JE backend used here, JE's default SYNC policy (log flushed on commit) applies [^vg1-16][^vg1-17].
-- **PageRank.** 93.2 s at M on amd64. TinkerPop's OLAP computer ran a fixed 50 iterations. Scores passed the accuracy check, but the time is not comparable with other engines.
-- **Footprint.** The highest RSS of the seven: 5,470 MiB at M on amd64, of which 5,304 MiB was already resident when idle (heap set to 60% of the limit). Disk was 103 MiB.
+  - 32-client throughput on amd64 was 26,102 ops/s at S and 22,769 ops/s at M, with the client using 7.87 cores at M.
+  - In the 2026-12-09 runs, with the same image, it fell from 25,501 ops/s at S to 5,629 ops/s at M with the client using only 3.79 cores, a server-side limit that did not recur in the rerun (Section 3.12).
+  - On arm64 it reached 13,662 ops/s at M.
+- **Writes.** 0.97 ms p50 (amd64). With the BerkeleyDB JE backend used here, JE's default SYNC policy (log flushed on commit) applies [^vg1-16][^vg1-17].
+- **PageRank.** 86.2 s at M on amd64. TinkerPop's OLAP computer ran a fixed 50 iterations. Scores passed the accuracy check, but the time is not comparable with other engines.
+- **Footprint.** The highest RSS of the seven: 5,528 MiB at M on amd64, of which 5,301 MiB was already resident when idle (heap set to 60% of the limit). Disk was 113 MiB.
 - **ehgraph versus JanusGraph (measured):**
   - ehgraph was faster on every read workload's median, on bulk load and on 32-client throughput, on both hosts.
-    - amd64 M: 1-hop 0.26 against 0.48 ms; shortest path 21.2 against 3,987 ms.
-    - 32-client throughput: 37,299 against 5,629 ops/s.
-  - JanusGraph had a lower 3-hop p99 on amd64 (53.3 against 56.2 ms) and faster single writes (0.91 against 1.47 ms), with unverified durability.
+    - amd64 M: 1-hop 0.27 against 0.51 ms; shortest path 20.8 against 2,913 ms.
+    - 32-client throughput: 37,378 against 22,769 ops/s.
+  - JanusGraph had a lower 3-hop p99 on amd64 (53.1 against 53.6 ms) and faster single writes (0.97 against 1.55 ms); its BerkeleyDB JE backend uses JE's default SYNC policy (log flushed on commit).
 
 ### 5.8 ArcadeDB
 
@@ -3185,22 +3308,22 @@ Each profile follows the same structure. Statements about edition gating are tak
 
 - **Correctness.** Passed every correctness check on both hosts and at both sizes.
 - **Balanced profile.**
-  - Lowest shortest-path median of the seven on both hosts at M: 0.53 ms (amd64) and 1.40 ms (arm64).
-  - Fast 3-hop: 1.75 ms (amd64).
-  - Sub-millisecond point and 1-hop reads on amd64: 0.32 ms and 0.42 ms.
-- **Bulk load.** 83,060 elements/s (amd64) and 84,098 (arm64), about the same on both hosts.
-- **Concurrency.** 32-client throughput was 34,334 ops/s (amd64) and 29,493 (arm64). On amd64 the client used 20.7 cores, so the result is probably client-limited.
-- **Writes.** 0.49 ms p50 (amd64). By default the WAL is written but not flushed at commit (`txWalFlush` = 0; 2 = fsync) [^vg6-27].
+  - Shortest-path median at M of 0.63 ms on amd64, second to Neo4j (0.57 ms), and the lowest of the seven on arm64 (1.44 ms). In the 2026-12-09 runs it was the lowest on both hosts.
+  - Fast 3-hop: 1.70 ms (amd64).
+  - Sub-millisecond point and 1-hop reads on amd64: 0.31 ms and 0.51 ms.
+- **Bulk load.** 83,031 elements/s (amd64) and 82,324 (arm64), about the same on both hosts.
+- **Concurrency.** 32-client throughput was 35,109 ops/s (amd64) and 29,861 (arm64). On amd64 the client used 20.7 cores, so the result is probably client-limited.
+- **Writes.** 0.50 ms p50 (amd64). By default the WAL is written but not flushed at commit (`txWalFlush` = 0; 2 = fsync) [^vg6-27].
 - **Footprint.**
-  - The lowest RSS after load: 135 MiB at M on both hosts. Disk was 78.3 MiB (amd64).
-  - The cgroup memory peak during load reached 6,300 MiB on amd64, so size the container for the load peak, not the steady state.
+  - The lowest RSS after load: 133 MiB at M on amd64 and 135 MiB on arm64. Disk was 78.3 MiB (amd64).
+  - The cgroup memory peak during load reached 6,226 MiB on amd64, so size the container for the load peak, not the steady state.
 - **Timeouts** were enforced by the client. The server setting (`command.timeout`, default 0 = no timeout) exists [^vg6-27]. It was applied, but this run did not check that it was enforced. PageRank is available as `CALL algo.pagerank` but was not benchmarked [^ec-8][^ec-16].
 - **ehgraph versus ArcadeDB (measured):**
-  - ehgraph had lower point and 1-hop medians on both hosts (amd64 M: 0.23 against 0.32 ms and 0.26 against 0.42 ms).
-  - ehgraph had slightly higher 32-client throughput (37,299 against 34,334 ops/s amd64; 33,165 against 29,493 arm64).
-  - ArcadeDB was much faster on 3-hop (1.75 against 9.63 ms) and shortest path (0.53 against 21.2 ms).
-  - Both loaded at a similar rate on amd64 (83,060 against 81,209 elements/s), but ArcadeDB was faster on arm64 (84,098 against 39,552).
-  - ArcadeDB used a fraction of the memory and disk (135 against 4,080 MiB RSS; 78.3 against 297 MiB disk).
+  - ehgraph had lower point and 1-hop medians on both hosts (amd64 M: 0.23 against 0.31 ms and 0.27 against 0.51 ms).
+  - ehgraph had slightly higher 32-client throughput (37,378 against 35,109 ops/s amd64; 33,221 against 29,861 arm64).
+  - ArcadeDB was much faster on 3-hop (1.70 against 9.10 ms) and shortest path (0.63 against 20.8 ms).
+  - ehgraph loaded faster on amd64 (91,709 against 83,031 elements/s), but ArcadeDB was faster on arm64 (82,324 against 45,179).
+  - ArcadeDB used a fraction of the memory and disk (133 against 4,119 MiB RSS; 78.3 against 297 MiB disk).
 
 ### 5.9 Azure Cosmos DB for Apache Gremlin
 
@@ -3398,8 +3521,9 @@ Each profile follows the same structure. Statements about edition gating are tak
   - The wiki publishes the project's own in-process microbenchmarks: one laptop, synthetic 100k–300k element graphs, with extrapolated 10^6 targets [215].
   - They bypass the network and are explicitly not yet SLOs, so they are **not comparable** with client-server results and are not quoted here.
 - **Findings from our measured runs (qualitative).**
-  - **Bolt latency.** In the measured build, the Bolt listener added about 40 ms to every request, because it did not set TCP_NODELAY and sent replies in several writes (noetl/ehgraph#33 [235]). Our Bolt results reflect this defect rather than the engine, so we report them separately from the HTTP tools/Cypher endpoint. PR #35 fixed it on `main` on 2026-12-10, after our runs; the project reports a Bolt point-read p50 of 0.10 ms after the fix (down from about 41 ms). That figure is project-published and was not re-measured in this evaluation, and no release contains the fix yet [^ed-16][^ed-17][^ed-8].
-  - **Cypher writes.** Single Cypher writes are currently much slower than the same writes through the `graph.upsert` tool endpoint. Bulk or CDC-style ingestion should use the tool endpoint for now.
+  - **Bolt latency.** In the 2026-12-09 build (`e709836`), the Bolt listener added about 40 ms to every request, because it did not set TCP_NODELAY and sent replies in several writes (noetl/ehgraph#33 [235]). PR #35 fixed it on 2026-12-10 [^ed-16][^r6-1]. The revision 6 rerun on `e53f879` measured the fix: at size S, Bolt point-read p50 fell from 41.1 ms to 0.12 ms on amd64 and from 41.9 ms to 0.60 ms on arm64 (Section 3.9). Bolt results are still reported separately from the HTTP tools/Cypher endpoint. No release contains the fix yet [^ed-8].
+  - **Cypher writes.** In the 2026-12-09 build, single Cypher writes were much slower than `graph.upsert` (250 ms p50 over Bolt at size S on amd64). Issue #36 traced slow Cypher writes to a rebuild of the whole head view on every write; PR #37 advances the cached head view incrementally, and PR #41 adds background compaction and coalesced rebuilds [^r6-7][^r6-3][^r6-6]. On `e53f879`, single Cypher writes over Bolt at size S took 1.55 ms p50 on amd64 and 12.9 ms on arm64, about as fast as `graph.upsert` on amd64 and faster on arm64 (1.54 and 16.4 ms).
+  - **Bolt at size M.** On `e53f879` the Bolt run at size M was OOM-killed on both hosts during the single-write workload, under the 8 GiB container limit, after 590 (amd64) and 406 (arm64) of 1,000 writes; the HTTP run of the same build and size survived (Section 3.9). Cypher-write behaviour at M is therefore not established, and bulk or CDC-style ingestion at that size should use the tool endpoint until it is.
   - **Durability.** ehgraph acknowledges a write only after fsync [211]; Neo4j also makes every commit durable by default (Section 3.3). Engines that do not sync every write by default (Memgraph, FalkorDB, NebulaGraph, ArcadeDB) are therefore not like-for-like on write latency.
 - **Licensing.** Apache 2.0 (`LICENSE`; `license = "Apache-2.0"` in the workspace `Cargo.toml`) [209]. Not published to crates.io.
 - **Maturity.** Version 0.1.0, "MVP server" [209]. The specification is marked Draft. Defaults are described as provisional [218]. There is no production deployment.
@@ -3421,35 +3545,35 @@ It is **not** ready to be the organisation's primary graph platform. It lacks:
 - secondary property indexes, which are planned [216];
 - a production track record.
 
-Two performance defects affect Bolt-based or Cypher-write-heavy use. The Bolt latency issue [235] is fixed on `main` by PR #35 but not yet released or re-measured by us [^ed-16][^ed-8]. Slow single Cypher writes are not addressed by PR #35 and still need fixing [^ed-16].
+The two performance defects found in the 2026-12-09 runs, the Bolt latency issue [235] and slow single Cypher writes, are fixed on `main` (PR #35; PRs #37 and #41), and the revision 6 rerun measured both fixes at size S [^r6-1][^r6-3][^r6-6]. Neither is in a release yet [^ed-8]. The rerun found a new issue instead: at size M, the Bolt run was OOM-killed under the 8 GiB container limit during single Cypher writes on both hosts, while the HTTP run survived (Section 3.9).
 
-**Measured results (ehgraph 0.1.0, image `ghcr.io/noetl/ehgraph:e709836`, HTTP tools / Cypher endpoint; Section 3).**
+**Measured results (ehgraph 0.1.0, image `ghcr.io/noetl/ehgraph:e53f879`, HTTP tools / Cypher endpoint; revision 6 rerun; Section 3).**
 
 - **Correctness.** Passed every correctness check on both hosts and at both sizes.
 - **Where it is competitive:**
-  - **Point and 1-hop reads.** Medians at M were 0.23 ms and 0.26 ms on amd64, third of seven behind FalkorDB and Memgraph. On arm64 they were 0.89 ms and 0.99 ms, second behind Memgraph.
-  - **Throughput under concurrency.** At M, 32-client 1-hop throughput was 37,299 ops/s on amd64 (second, behind FalkorDB) and 33,165 ops/s on arm64 (third). The client used 21.7 cores on amd64, the most of any engine, so this result is probably client-limited.
-  - **Bulk load.** 81,209 elements/s on amd64 and 39,552 on arm64, fourth of seven on both hosts.
+  - **Point and 1-hop reads.** Medians at M were 0.23 ms and 0.27 ms on amd64, third of seven behind FalkorDB and Memgraph. On arm64 they were 0.90 ms and 0.96 ms: third for point reads (behind Memgraph and FalkorDB) and second for 1-hop (behind Memgraph).
+  - **Throughput under concurrency.** At M, 32-client 1-hop throughput was 37,378 ops/s on amd64 (third, behind FalkorDB and Neo4j) and 33,221 ops/s on arm64 (third). The client used 21.8 cores on amd64, the most of any engine, so this result is probably client-limited.
+  - **Bulk load.** 91,709 elements/s on amd64 (second, behind NebulaGraph) and 45,179 on arm64 (fourth).
 - **Where it is behind:**
-  - **3-hop.** Medians at M were 9.63 ms on amd64 and 13.1 ms on arm64, sixth of seven on both hosts. Its 3-hop p99 on amd64 was the highest of the seven (56.2 ms).
-  - **Shortest path.** The median rose from 1.42 ms at S to 21.2 ms at M on amd64 (p99 171 ms). That is well behind ArcadeDB (0.53 ms), Neo4j (0.54 ms) and NebulaGraph (2.59 ms), though ahead of FalkorDB (28.2 ms), Memgraph (96.2 ms) and JanusGraph (3,987 ms).
-  - **Single writes.** The slowest of the seven at M: 1.47 ms p50 on amd64 and 14.5 ms on arm64, through `graph.upsert` with an fsync per write. Neo4j, the other engine that makes every commit durable, took 0.80 ms and 3.62 ms. Single Cypher writes over Bolt took 250 ms p50 at S on amd64 (Section 3.9).
-  - **Memory.** RSS after load grew from 414 MiB at S to 4,080 MiB at M, and reached 7,132 MiB after the M benchmark on amd64, close to the 8 GiB limit. This is the highest data-driven memory use in the test: Memgraph held 811 MiB and FalkorDB 164 MiB for the same graph. Disk at M was 297 MiB.
-- **Bolt.** Measured separately on the pre-fix build and impaired by noetl/ehgraph#33 [235], since fixed by PR #35 (not re-measured) [^ed-16]. Read medians were 41–60 ms at S, and the shortest-path workload was incomplete (Section 3.9).
+  - **3-hop.** Medians at M were 9.10 ms on amd64 (sixth of seven) and 12.6 ms on arm64 (fifth). Its 3-hop p99 on amd64 was the highest of the seven (53.6 ms).
+  - **Shortest path.** The median rose from 1.53 ms at S to 20.8 ms at M on amd64 (p99 164 ms). That is well behind Neo4j (0.57 ms), ArcadeDB (0.63 ms), NebulaGraph (2.58 ms) and, in the rerun, FalkorDB (5.70 ms), though ahead of Memgraph (96.6 ms) and JanusGraph (2,913 ms).
+  - **Single writes.** The slowest of the seven at M: 1.55 ms p50 on amd64 and 12.0 ms on arm64, through `graph.upsert` with an fsync per write. Neo4j and JanusGraph also make every commit durable; Neo4j took 0.80 ms and 4.77 ms, and JanusGraph took 0.97 ms and 7.98 ms. Single Cypher writes over Bolt at S took 1.55 ms p50 on amd64, against 250 ms on the 2026-12-09 build (Section 3.9).
+  - **Memory.** RSS after load grew from 413 MiB at S to 4,119 MiB at M, and reached 7,137 MiB after the M benchmark on amd64, close to the 8 GiB limit. This is the highest data-driven memory use in the test: Memgraph held 800 MiB and FalkorDB 153 MiB for the same graph. Disk at M was 297 MiB. Under the same limit, the Bolt run at M was OOM-killed during single Cypher writes (Section 3.9).
+- **Bolt.** Measured separately on `e53f879`, which includes the fix for noetl/ehgraph#33 [235][^r6-1]. At size S, point, 1-hop and 2-hop medians were 0.12–0.37 ms on amd64, against 41–60 ms medians for every read on the 2026-12-09 build; the shortest-path workload was still incomplete (8 errors per host). At size M the run was OOM-killed on both hosts (Section 3.9).
 - **Timeouts.** ehgraph has no server-side per-query timeout; the client enforced it.
 
 **ehgraph's measured position against each engine (size M; details in each profile):**
 
 | Compared with | ehgraph ahead on | ehgraph behind on |
 |---|---|---|
-| Neo4j CE | point and 1-hop medians; bulk load; 32-client throughput (similar on amd64) | 3-hop; shortest path; single writes (both make every commit durable) |
+| Neo4j CE | point and 1-hop medians; bulk load; 32-client throughput on arm64 (similar on amd64) | 3-hop; shortest path; single writes (both make every commit durable) |
 | Memgraph | shortest-path median | point, 1-hop, 2-hop and 3-hop medians; memory; 32-client throughput on arm64 |
-| FalkorDB | bulk load; shortest-path median on amd64; point and 1-hop medians on arm64 | all other reads on amd64; 2-hop, 3-hop and shortest path on arm64; 32-client throughput; memory |
-| ArcadeDB | point and 1-hop medians; 32-client throughput | 3-hop; shortest path; load on arm64; memory and disk |
-| NebulaGraph | point and 1-hop medians; 32-client throughput | bulk load; 3-hop; shortest path; memory |
+| FalkorDB | bulk load; 1-hop median on arm64 | every read median on amd64 (in the rerun including shortest path); point, 2-hop, 3-hop and shortest path on arm64; 32-client throughput; memory |
+| ArcadeDB | point and 1-hop medians; 32-client throughput; load on amd64 | 3-hop; shortest path; load on arm64; memory and disk |
+| NebulaGraph | point and 1-hop medians; 32-client throughput; 3-hop on arm64 | bulk load; 3-hop on amd64; shortest path; memory |
 | JanusGraph | every read median; bulk load; 32-client throughput | single writes; 3-hop p99 on amd64 |
 
-Write comparisons other than with Neo4j involve different durability defaults (Section 3.3).
+Write comparisons with Neo4j and JanusGraph share per-commit durability; the other engines do not sync every write by default (Section 3.3).
 
 ### 5.13 Google Cloud Spanner Graph (managed and Spanner Omni)
 
@@ -3559,7 +3683,7 @@ The final score is the §1.2 weighted total (weights are a proposed baseline). T
 | — | Stardog | Not scored | #6 — 49 / 54 | RDF/semantic store; outside the property-graph baseline (§1.2) |
 | — | GraphDB | Not scored | #11 — 41 / 46 | RDF/semantic store; outside the property-graph baseline (§1.2) |
 
-Gaps under about 5 points should be treated as ties, and hosting is a gate that comes before scores (§1.2). Section 6.3 lists factors a single-score ranking can miss.
+Gaps under about 5 points should be treated as ties, and hosting is a gate that comes before scores (§1.2). The revision 6 benchmark rerun changed no score and no rank, so this table is unchanged (Section 0). Section 6.3 lists factors a single-score ranking can miss.
 
 ### 6.3 What a single-score ranking can miss
 
@@ -3586,7 +3710,7 @@ Gaps under about 5 points should be treated as ties, and hosting is a gate that 
 6. **Vendor and project trajectory.** Release cadence and where features land (open or closed) affect long-term risk. Compare NebulaGraph's open-source line [25] with ArcadeDB's monthly releases [153], or Cosmos DB Gremlin's steering banner [168].
 7. **Benchmark provenance.** Almost every published performance figure here is vendor-published, uses a different dataset or version, and is not comparable across vendors. Only TigerGraph's SNB BI results are audited, and they were measured on TigerGraph 3.7.0 [8][230]–[234]. Licence terms also limit independent measurement. TigerGraph Community and GraphDB Free prohibit benchmarking or publishing results, and Stardog Free is evaluation-only (Section 2.4). The products a ranking places highest are therefore not necessarily the ones that can be independently checked.
 
-Google Cloud Spanner Graph (managed Spanner and Spanner Omni) was not in the initial shortlist ranking. It was added in revision 5 at the owner's request, so it has no rank or score in §6.1 and the order above is unaffected. Section 5.13 gives its desk-research profile.
+Google Cloud Spanner Graph (managed Spanner and Spanner Omni) was not in the initial shortlist ranking. It was added in revision 5 when the evaluation scope was extended, so it has no rank or score in §6.1 and the order above is unaffected. Section 5.13 gives its desk-research profile.
 
 ---
 
@@ -3756,13 +3880,13 @@ Set it at the durability level you run, too. In our measured runs each engine us
 
 - **Read latency (example: 1–3 hop p99 ≤ 50 ms).**
   - At M, every engine's 1-hop and 2-hop p99 was below 10 ms on both hosts.
-  - 3-hop p99 exceeded 50 ms for two engines: ehgraph (56.2 ms amd64, 66.8 ms arm64) and JanusGraph (53.3 ms and 75.5 ms). NebulaGraph on arm64 came close (48.9 ms).
+  - 3-hop p99 exceeded 50 ms for two engines: ehgraph (53.6 ms amd64, 60.2 ms arm64) and JanusGraph (53.1 ms and 83.3 ms). NebulaGraph on arm64 came close (48.5 ms).
   - A 3-hop SLO on a graph this size is therefore engine-dependent even before replication and network hops are added.
 - **Write latency (example: single-entity p99 ≤ 100 ms).**
   - Every engine's single-write p99 at M was below 20 ms on both hosts, through its main interface.
-  - ehgraph's single Cypher writes over Bolt reached 715 ms p99 (amd64, S), so the interface matters as much as the engine.
+  - On the 2026-12-09 build, ehgraph's single Cypher writes over Bolt reached 715 ms p99 (amd64, S); on `e53f879` they took 2.79 ms p99, but at size M the Bolt run was OOM-killed during the write workload (Section 3.9). The interface and the build matter as much as the engine.
   - Re-measure with replication acknowledgement and the production durability setting.
-- **Shortest-path queries** varied by more than three orders of magnitude between engines at M (0.53 ms to 3,987 ms p50 on amd64). Give path queries their own SLI and SLO, separate from fixed-depth traversals.
+- **Shortest-path queries** varied by more than three orders of magnitude between engines at M (0.57 ms to 2,913 ms p50 on amd64). Give path queries their own SLI and SLO, separate from fixed-depth traversals.
 
 #### 7.5.2 Monitoring and alerting
 
@@ -3793,18 +3917,18 @@ Set it at the durability level you run, too. In our measured runs each engine us
 
 | Engine | RSS after load (MiB) | Notes |
 |---|---:|---|
-| ArcadeDB | 135 | cgroup peak during load 6,300 MiB |
-| FalkorDB | 164 | |
-| NebulaGraph | 320 | |
-| Memgraph | 811 | |
-| Neo4j | 3,824 | mostly pre-reserved heap and page cache (3,635 MiB idle) |
-| ehgraph | 4,080 | 7,132 MiB after the benchmark |
-| JanusGraph | 5,470 | mostly pre-reserved heap (5,304 MiB idle) |
+| ArcadeDB | 133 | cgroup peak during load 6,226 MiB |
+| FalkorDB | 153 | |
+| NebulaGraph | 313 | |
+| Memgraph | 800 | |
+| Neo4j | 3,833 | mostly pre-reserved heap and page cache (3,632 MiB idle) |
+| ehgraph | 4,119 | 7,137 MiB after the benchmark |
+| JanusGraph | 5,528 | mostly pre-reserved heap (5,301 MiB idle) |
 
 Two lessons for capacity planning:
 
 - **Measure growth, not one snapshot.** Size containers for load peaks and post-workload growth, not only for the after-load figure. ArcadeDB's load peak and ehgraph's growth during the benchmark were both far above their after-load RSS.
-- **Read reserved-memory engines differently.** For JVM and page-cache engines, RSS reflects configuration. Measure data-driven growth by comparing sizes; for example, Neo4j's RSS after load moved only from 3,716 MiB at S to 3,824 MiB at M on amd64.
+- **Read reserved-memory engines differently.** For JVM and page-cache engines, RSS reflects configuration. Measure data-driven growth by comparing sizes; for example, Neo4j's RSS after load moved only from 3,707 MiB at S to 3,833 MiB at M on amd64.
 
 #### 7.5.4 Security hardening checklist
 
@@ -4378,5 +4502,5 @@ The harness, its documentation and the result files behind Section 3 are in the 
   - `--host-tag` labels results per host.
   - `GDBE_*` environment variables override limits, timeouts and workloads.
 - **Report.** `report.py`, run inside the client image, produces `summary.md`, `summary.csv` and the charts used here.
-- **Published results.** The result set used here is in `bench/graph-db-eval/results-2026-12-09/`. Each per-run JSON file records the exact queries, image digests, database version, host details, limits and percentile summaries, so a rerun can be compared field by field. Raw per-operation samples are not committed, because of their size; `run.sh` regenerates them.
+- **Published results.** From revision 6 the result set used here is `bench/graph-db-eval/results-2026-12-13/` [^r6-8]; the previous set, used by revisions 1–5.1 and compared in Section 3.12, is `bench/graph-db-eval/results-2026-12-09/`. Each per-run JSON file records the exact queries, image digests, database version, host details, limits and percentile summaries, so a rerun can be compared field by field. For the 2026-12-09 set, raw per-operation samples are not committed because of their size; `run.sh` regenerates them.
 - **Disabled engines.** TigerGraph and GraphDB are disabled in the harness for licence reasons (Section 2.4). They have no adapter and no image.

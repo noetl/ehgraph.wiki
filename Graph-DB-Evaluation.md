@@ -59,6 +59,10 @@ Checked every candidate's license for benchmark / "DeWitt" clauses before runnin
 
 ## Results so far
 
+### Revision 6 (2026-12-14 00:50 PT): published
+
+Owner: fresh report with benchmarking and all latest changes. All benchmarks rerun on 2026-12-13 (amd64 and arm64) with ehgraph at `e53f879` (image index `sha256:33e78283...`) and the other six runnable engines at the same pinned images; results merged in PR [#42](https://github.com/noetl/ehgraph/pull/42) (`bench/graph-db-eval/results-2026-12-13/`). New changelog (§0), new §3.9 before/after, new §3.12 run-to-run variation, charts redrawn from the rerun. ehgraph: Bolt point read 41.1 to 0.12 ms and single Cypher write 250 to 1.55 ms p50 at size S on amd64 (after PRs #35, #37, #41); HTTP figures essentially unchanged; Bolt at size M was OOM-killed on both hosts and is reported as unmeasured. **No change to scores or ranking.** Reviews: Claude Code 0 P1, 3 P2 (fixed), Codex 0 P1, 1 P2 (fixed), final Claude check of the last edits 0 P1, 0 P2. PDF 235 pages + DOCX on the owner's box. Revision 5.1 kept in `v5-2026-12-11/`.
+
 ### Revision 5.1 (2026-12-11 17:52 PT): published
 
 Added **§6.2 Final weighted ranking vs. initial shortlist ranking**: side-by-side table of all 13 evaluated products (final rank, scored edition, §1.2 score, initial shortlist rank and "v2"/"now" scores from §2.1, key reason), plus unranked rows for Spanner Omni (indicative 55), Stardog and GraphDB (not scored). One-sentence pointer added at the top of Section 6. §6.1 unchanged. The former §6.2 "What a single-score ranking can miss" is now §6.3 (nothing in the report referenced it as §6.2). PDF 227 pages. Revision 5 kept in `v5-2026-12-11/`.
