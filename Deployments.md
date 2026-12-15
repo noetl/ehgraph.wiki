@@ -1,6 +1,6 @@
 # Deployments
 
-Last updated 2026-12-13.
+Last updated 2026-12-15.
 
 The standalone `ehgraph-network` instance runs on the existing kind cluster `noetl` on the AMD box MS-A2 (`kadyapam@10.50.0.89`, kubectl context `kind-noetl`). It was applied with `kubectl apply`, not the lifecycle playbooks.
 
@@ -10,13 +10,15 @@ Related: [Images and Registry](Images-and-Registry), [Lifecycle Playbooks](Lifec
 
 This cluster also holds the NoETL control plane, postgres, nats, and a test-server. The **embedded** ehgraph instance (`noetl-cluster` / `ehgraph-noetl-cluster`) lives in the noetl-server process. Do not modify, scale, or delete those workloads or namespaces when working on the standalone instance. Only objects in namespace `ehgraph` were added for this deploy.
 
+**Latest published image: `fb09cdb`** (index `sha256:45649272c982b842f6b047ed6e99023184852c5b9056ae6faf3d62eaaf450da9`, also tagged `latest`; published 2026-12-15, see [Images and Registry](Images-and-Registry)). It has **not** been deployed. The kind `noetl` `ehgraph-network` StatefulSet still runs what it ran before the publish (the `e53f879` index below; not re-checked on 2026-12-15). The rollback target stays `e53f879` (`sha256:33e78283cea10eea26c48a91f8aaa2baea303ed7911f00cc4ff33fa41ce95195`).
+
 ## Current state (image re-checked 2026-12-13 PT; other rows as of 2026-12-05, afternoon PT)
 
 Namespace `ehgraph` (created for this deploy):
 
 | Object | Notes |
 |---|---|
-| StatefulSet + Service `ehgraph-network` | 1 replica, image `ghcr.io/noetl/ehgraph@sha256:33e78283cea10eea26c48a91f8aaa2baea303ed7911f00cc4ff33fa41ce95195` (multi-arch index of `e53f879`, tags `e53f879` and `latest`; deployed 2026-12-13, updated from `sha256:0ae1df7b…`, the `17560ba` index, which stays available as the rollback target) |
+| StatefulSet + Service `ehgraph-network` | 1 replica, image `ghcr.io/noetl/ehgraph@sha256:33e78283cea10eea26c48a91f8aaa2baea303ed7911f00cc4ff33fa41ce95195` (multi-arch index of `e53f879`, tag `e53f879`; deployed 2026-12-13, updated from `sha256:0ae1df7b…`, the `17560ba` index, which stays available as the rollback target) |
 | Pod `ehgraph-network-0` | 1/1 Ready, Running, 0 restarts |
 | PVC `data-ehgraph-network-0` | 20Gi, Bound, StorageClass `standard` (local-path), volume `pvc-a7beff39-5d01-411a-8ca7-38459f0e99db` |
 | ConfigMap `ehgraph-network` | instance config (see backup prefix below) |
