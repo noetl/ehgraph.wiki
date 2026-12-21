@@ -18,6 +18,7 @@
 - [Open Items](Open-Items)
 - [Graph DB Evaluation](Graph-DB-Evaluation)
 - [Graph DB Evaluation Report](Graph-DB-Evaluation-Report)
+- [Read-Only Mmap CSR Snapshots and Multi-Tenant Architecture](Read-Only-Mmap-CSR-Snapshots-and-Multi-Tenant-Architecture)
 - [Developer Guide](Developer-Guide)
 - [Roadmap](Roadmap)
 

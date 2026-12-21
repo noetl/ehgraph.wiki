@@ -45,5 +45,6 @@ Facts from the playbook port, image publish, and the standalone instance on kind
 
 - [Graph DB Evaluation](Graph-DB-Evaluation) — tracker for the graph database evaluation ([#32](https://github.com/noetl/ehgraph/issues/32))
 - [Graph DB Evaluation Report](Graph-DB-Evaluation-Report) — the report (2026-12-10)
+- [Read-Only Mmap CSR Snapshots and Multi-Tenant Architecture](Read-Only-Mmap-CSR-Snapshots-and-Multi-Tenant-Architecture) — why format-3 mmap CSR snapshots help, multi-tenant cloud and folder-backup diagrams, Size M numbers ([PR #51](https://github.com/noetl/ehgraph/pull/51))
 
-Last updated 2026-12-09.
+Last updated 2026-12-21.
