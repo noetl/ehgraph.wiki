@@ -6,7 +6,7 @@ How ehgraph's read-only mmap CSR snapshots ([PR #51](https://github.com/noetl/eh
 
 Related: [Architecture](Architecture), [Backups](Backups), [Performance](Performance), [Graph DB Evaluation](Graph-DB-Evaluation), [Graph DB Evaluation Report](Graph-DB-Evaluation-Report).
 
-> **Status:** [PR #51](https://github.com/noetl/ehgraph/pull/51), [PR #49](https://github.com/noetl/ehgraph/pull/49) and [PR #50](https://github.com/noetl/ehgraph/pull/50) are open and waiting for owner review (checked 2026-12-21). The multi-tenant diagram in section 3 shows the target design that combines these three pieces. The tenant-container PoC ([PR #47](https://github.com/noetl/ehgraph/pull/47), #49, #50) currently opens LadybugDB `graph.lbdb` files, not ehgraph `graph.csr`.
+> **Status:** [PR #51](https://github.com/noetl/ehgraph/pull/51) is merged into `main` as [`fbc9594`](https://github.com/noetl/ehgraph/commit/fbc9594d059c8e52f8b8cdd23e5b59f4a2fa3008) (2026-12-21). [PR #49](https://github.com/noetl/ehgraph/pull/49) and [PR #50](https://github.com/noetl/ehgraph/pull/50) are open and waiting for owner review (checked 2026-12-21). The multi-tenant diagram in section 3 shows the target design that combines these three pieces. The tenant-container PoC ([PR #47](https://github.com/noetl/ehgraph/pull/47), #49, #50) currently opens LadybugDB `graph.lbdb` files, not ehgraph `graph.csr`.
 
 ## 1. Why read-only mmap CSR snapshots?
 
@@ -190,11 +190,73 @@ The old snapshot's memory-budget reservation was released on every reload iterat
 
 Test gate on the AMD box: `cargo test --workspace` 447 passed, 0 failed; `ehgraph-backup` with `test-hooks` 75 passed, 0 failed; zero warnings.
 
-## 6. References
+## 6. Container OS and tenant isolation runtimes (rootless containers, gVisor, Firecracker)
+
+The snapshot format decides how fast a tenant's graph is ready; the host OS and the isolation runtime decide how fast a tenant's container or VM is ready and how strongly tenants are separated. This section records what the repo uses today and the isolation choices for production. Nothing in this section has been measured with ehgraph v3 under gVisor or Firecracker.
+
+### Host OS
+
+**Linux** (x86_64 or arm64), with snapshots on local NVMe (ext4, XFS or btrfs), is the host for fast tenant warm-up:
+
+- zero-copy read-only `mmap` of `graph.csr`;
+- one OS page cache shared by all containers on the host, so containers that map the same snapshot files share the same file-backed pages;
+- `posix_fadvise` to drop cached pages (used for the cold-cache measurements in section 5);
+- read-only bind mounts (`:ro`) of each tenant's snapshot folder;
+- optional kernel fs-verity where the filesystem supports it.
+
+Measured on Linux/amd64 (AMD box), Size M, `h-map`: open + first 1-hop query p50 **222.56 ms** warm and **258.89 ms** cold, **61.9 MiB** VmRSS of which **1.3 MiB** is private heap (RssAnon). On macOS/arm64 (Mac Studio) the same warm open took **863.77 ms** p50. These are snapshot open times inside one process, not container start times.
+
+### Container base image
+
+| Image | Where | Base image | Notes |
+|---|---|---|---|
+| Tenant container PoC | `poc/tenant-container/Dockerfile` | `python:3.13-slim` | Current PoC (LadybugDB + DuckDB + Polars). Image size 626.4 MB, cold start to `/v1/health` 200 in 564 ms (MS-A2, rootless Podman, 2026-12-18, see the PoC README). The floating `3.13-slim` tag pointed to Debian trixie when checked on 2026-12-21. |
+| `ehgraph-server` | root `Dockerfile` | `debian:bookworm-slim` (build stage `rust:1.99.1-bookworm`) | Native Rust server image today. |
+| Recommended for native Rust ehgraph in tenant readers | not in the repo yet | `gcr.io/distroless/cc-debian12:nonroot` (glibc), or `scratch` with a static musl binary | Minimal image, no interpreter start-up, runs as non-root, no shell. A recommendation; not yet built or measured for ehgraph. |
+
+### Isolation tiers
+
+```mermaid
+flowchart TB
+    subgraph HOST["Linux host (NVMe): one OS page cache holding read-only tenant snapshot files"]
+        direction LR
+        PC["Host page cache:<br/>tenant S / M / L snapshot files"]
+    end
+    subgraph T1["Tier 1: rootless Podman / containerd"]
+        direction TB
+        A1["Tenant container<br/>distroless / scratch image"] --> A2["Shared host kernel"]
+    end
+    subgraph T2["Tier 2: gVisor (runsc)"]
+        direction TB
+        B1["Tenant container<br/>same OCI image"] --> B2["gVisor user-space kernel<br/>intercepts guest syscalls"] --> B3["Small set of host syscalls"]
+    end
+    subgraph T3["Tier 3: Firecracker microVM"]
+        direction TB
+        C1["Tenant guest<br/>minimal Linux guest kernel + rootfs"] --> C2["KVM hardware virtualization"]
+    end
+    PC -. "read-only mmap, :ro bind mount" .-> A1
+    PC -. "read-only files via gVisor file access" .-> B1
+    PC -. "read-only virtio-blk drive or virtiofs" .-> C1
+```
+
+| Isolation tier | Runtime boundary | Tenant sees the host kernel directly? | Page cache for read-only snapshots | Start-up / recycle cost | Best fit |
+|---|---|---|---|---|---|
+| **Rootless Podman / containerd** (`--read-only`, `--cap-drop ALL`, `--security-opt no-new-privileges`, cgroups v2, `:ro` bind mount) | Linux namespaces, cgroups, seccomp; user namespaces for rootless | Yes, syscalls go to the shared host kernel | Shared host page cache; read-only mapped pages can be shared by every container on the host | Lowest: what the PoC uses today (rootless Podman) | Fastest recycle and lowest memory overhead when tenants share read-only pages; tenants trusted at the kernel level or separated by other controls |
+| **gVisor (`runsc`)** | User-space application kernel that intercepts guest syscalls | No, only a limited set of host syscalls is used by gVisor itself | File access goes through gVisor, so direct sharing of host page-cache pages is limited; some syscall and I/O overhead | Low to moderate: same OCI images and Kubernetes `RuntimeClass`, extra runtime layer | Stronger isolation than plain containers without a VM per tenant; standard `distroless` / `scratch` images |
+| **Firecracker microVMs** | KVM hardware virtualization; each microVM runs its own minimal Linux guest kernel and minimal rootfs | No, the guest kernel is separate from the host kernel | Each guest has its own page cache. Attach the snapshot read-only as a `virtio-blk` read-only drive or via `virtiofs`; whether guests share host-cached pages depends on the host-side cache and DAX setup | Moderate: microVM boot plus guest kernel boot. Firecracker's published design boots a microVM in about 125 ms (roughly 100-150 ms); this is an architectural characteristic of Firecracker, **not** an ehgraph measurement | Strongest kernel/hardware boundary for untrusted multi-tenant workloads; pair with a warm microVM pool and read-only snapshot attachments |
+
+**How to choose**
+
+- Start with **rootless containers** on Linux: they keep the shared page-cache benefit of read-only mmap snapshots and are what the tenant-container PoC ([PR #47](https://github.com/noetl/ehgraph/pull/47)) runs today.
+- Move to **gVisor** when tenants run untrusted queries and you want to keep containers and Kubernetes scheduling, accepting some file I/O overhead.
+- Use **Firecracker** when tenants must be separated by a hardware virtualization boundary. Keep a warm pool of microVMs, and attach each tenant's snapshot folder read-only.
+- In all three tiers the tenant data stays a read-only snapshot folder, so the backup and restore model in section 4 does not change.
+
+## 7. References
 
 | Reference | What it covers | State (2026-12-21) |
 |---|---|---|
-| [PR #51: Native read-only mmap CSR snapshots (STORE_FORMAT 2 -> 3)](https://github.com/noetl/ehgraph/pull/51) | `graph.csr`, lock-free read-only mmap open, v2 compatibility, v3 backup/restore, benchmark harness, read-only mount gate | Open, owner review |
+| [PR #51: Native read-only mmap CSR snapshots (STORE_FORMAT 2 -> 3)](https://github.com/noetl/ehgraph/pull/51) | `graph.csr`, lock-free read-only mmap open, v2 compatibility, v3 backup/restore, benchmark harness, read-only mount gate | Merged (`fbc9594`) |
 | [PR #50: warm-pool tenant router](https://github.com/noetl/ehgraph/pull/50) | Warm pool of tenant containers, tenant-scoped claims, idle reaper, reload proxying | Open, owner review |
 | [PR #49: S3/object-store snapshot puller](https://github.com/noetl/ehgraph/pull/49) | Pulls immutable tenant snapshots from S3-compatible storage with SHA-256 verification | Open, owner review |
 | [PR #47: dedicated tenant container PoC](https://github.com/noetl/ehgraph/pull/47) | Stateless tenant container (LadybugDB + DuckDB + Polars) that the router and puller build on | Merged |
