@@ -28,7 +28,7 @@ At Size M (100,009 nodes / 999,954 edges), `graph.csr` is 16.80 MB, 9.4% of the 
 
 ## 2. Comparison with graph database categories on the market
 
-Product details come from the [Graph DB Evaluation Report](Graph-DB-Evaluation-Report) ([#32](https://github.com/noetl/ehgraph/issues/32)). The comparison is qualitative. The only measured numbers on this page are ehgraph's own, in section 5.
+Product details come from the [Graph DB Evaluation Report](Graph-DB-Evaluation-Report) ([#32](https://github.com/noetl/ehgraph/issues/32)). The comparison is qualitative. The only measured numbers on this page are ehgraph's own, in sections 5 and 6.
 
 | Architecture | Example products | Tenant isolation model | Memory while a tenant is idle | Getting a graph ready to query | Backup and restore unit | Fit for many tenants of very different sizes |
 |---|---|---|---|---|---|---|
@@ -192,7 +192,7 @@ Test gate on the AMD box: `cargo test --workspace` 447 passed, 0 failed; `ehgrap
 
 ## 6. Container OS and tenant isolation runtimes (rootless containers, gVisor, Firecracker)
 
-The snapshot format decides how fast a tenant's graph is ready; the host OS and the isolation runtime decide how fast a tenant's container or VM is ready and how strongly tenants are separated. This section records what the repo uses today and the isolation choices for production. Nothing in this section has been measured with ehgraph v3 under gVisor or Firecracker.
+The snapshot format decides how fast a tenant's graph is ready; the host OS and the isolation runtime decide how fast a tenant's container or VM is ready and how strongly tenants are separated. This section records what the repo uses today and the isolation choices for production. gVisor (`runsc` release-20261221.0) has now been measured side by side against rootless `crun` on the AMD Linux box (results below). Firecracker microVMs are not yet measured: the setup is staged and waiting for `/dev/kvm` access.
 
 ### Host OS
 
@@ -245,10 +245,35 @@ flowchart TB
 | **gVisor (`runsc`)** | User-space application kernel that intercepts guest syscalls | No, only a limited set of host syscalls is used by gVisor itself | File access goes through gVisor, so direct sharing of host page-cache pages is limited; some syscall and I/O overhead | Low to moderate: same OCI images and Kubernetes `RuntimeClass`, extra runtime layer | Stronger isolation than plain containers without a VM per tenant; standard `distroless` / `scratch` images |
 | **Firecracker microVMs** | KVM hardware virtualization; each microVM runs its own minimal Linux guest kernel and minimal rootfs | No, the guest kernel is separate from the host kernel | Each guest has its own page cache. Attach the snapshot read-only as a `virtio-blk` read-only drive or via `virtiofs`; whether guests share host-cached pages depends on the host-side cache and DAX setup | Moderate: microVM boot plus guest kernel boot. Firecracker's published design boots a microVM in about 125 ms (roughly 100-150 ms); this is an architectural characteristic of Firecracker, **not** an ehgraph measurement | Strongest kernel/hardware boundary for untrusted multi-tenant workloads; pair with a warm microVM pool and read-only snapshot attachments |
 
+### Measured: gVisor (`runsc`) vs rootless `crun` (AMD Linux box, Size M)
+
+Host: AMD Linux box `10.50.0.89`, Linux Mint 22.3, kernel `7.0.0-44-generic` x86_64, AMD Ryzen 9 9955HX, rootless Podman 4.9.3. Image: `ubuntu:26.04` (needed for `GLIBC_2.39`). Container flags: `--network=none --read-only --tmpfs /tmp --cap-drop ALL --security-opt no-new-privileges`, snapshot mounts `:ro`. Rootless gVisor ran with `--runtime-flag=ignore-cgroups`. 10 runs per runtime per cache state. Size M snapshot: 100,009 nodes / 999,954 edges.
+
+| Measurement | Cache state | Rootless `crun` p50 / p95 (ms) | gVisor `runsc` p50 / p95 (ms) |
+|---|---|---:|---:|
+| Empty container start (`/bin/true`) | n/a | 78 / 86 | 90 / 96 |
+| Full run wall time (start + `csr_open_bench` + `ro_mount_verify` + cleanup) | warm | 641 / 700 | 726.5 / 753 |
+| Full run wall time (start + `csr_open_bench` + `ro_mount_verify` + cleanup) | cold | 669 / 682 | 727.5 / 751 |
+| Size M `h-map` open | warm | 222.5 / 259.4 | 233.8 / 257.2 |
+| Size M `h-map` open | cold | 258.8 / 261.7 | 233.3 / 256.1 |
+
+| Memory after Size M `h-map` open | Rootless `crun` warm | Rootless `crun` cold | gVisor `runsc` warm | gVisor `runsc` cold |
+|---|---:|---:|---:|---:|
+| Resident memory VmRSS | 63,224 KiB (~62 MiB) | 62,844 KiB | 200,348 KiB (~196 MiB) | 200,848 KiB |
+| Private heap RssAnon | 1,292 KiB | 264 KiB | not reported (`null`) | not reported (`null`) |
+
+**Read-only and isolation check:** `ro_mount_verify verify-mapped` passed 10/10 in each of the 4 runtime/cache modes (40/40 total), with `Mapped{verity:false}`. The kernel reported inside the container was `4.19.0-gvisor` under gVisor and `7.0.0-44-generic` under `crun`. In both runtimes `CapEff=CapBnd=0` and `NoNewPrivs=1`, and writes to `/`, the snapshot and the bundle were all denied.
+
+**Takeaways**
+
+- **Small latency cost.** gVisor adds ~12 ms to an empty container start and ~11 ms to the warm Size M `h-map` open, while keeping full read-only and zero-capability isolation.
+- **Memory cost.** gVisor used ~3x more resident memory after open (~196 MiB vs ~62 MiB VmRSS), because snapshot mounts go through 9p instead of sharing the host ext4 page cache directly.
+- **Firecracker** microVMs are not measured yet (staged, awaiting `/dev/kvm` access), so no Firecracker numbers are given here.
+
 **How to choose**
 
 - Start with **rootless containers** on Linux: they keep the shared page-cache benefit of read-only mmap snapshots and are what the tenant-container PoC ([PR #47](https://github.com/noetl/ehgraph/pull/47)) runs today.
-- Move to **gVisor** when tenants run untrusted queries and you want to keep containers and Kubernetes scheduling, accepting some file I/O overhead.
+- Move to **gVisor** when tenants run untrusted queries and you want to keep containers and Kubernetes scheduling, accepting a small open-latency cost and about 3x the resident memory per open (see the measured results above).
 - Use **Firecracker** when tenants must be separated by a hardware virtualization boundary. Keep a warm pool of microVMs, and attach each tenant's snapshot folder read-only.
 - In all three tiers the tenant data stays a read-only snapshot folder, so the backup and restore model in section 4 does not change.
 
